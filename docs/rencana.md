@@ -15,9 +15,9 @@ ada nama pulau dan perintah untuk menggali. Isinya catatan orang pertama yang da
 
 | Tahap | Isi |
 |---|---|
-| 1 | Pisau batu (membuka bahan baru). Tombol tidur (hari berganti) dan jurnal malam Leo |
+| 1 (sudah jadi) | Pisau batu, kapak, pancing. Tidur, rekap malam, jurnal dan debat |
 | 2 | Duel isi kepala: pilih jawaban untuk membantah suara yang meremehkan |
-| 3 | Mancing dengan pancing buatan sendiri. Kebun kecil sesuai musim |
+| 3 | Kebun kecil sesuai musim. Memasak ikan |
 | 4 | Badai bisa merusak tenda, Leo belajar membuat yang lebih kuat. Upgrade sampai rumah pohon |
 | 5 | **Orang kedua terdampar** (prioritas cerita): ujian pertama Leo memimpin |
 | 6 | Latihan ngomong di depan ayam dan bebek, lalu mission soft skill lain |

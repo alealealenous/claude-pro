@@ -622,3 +622,50 @@ song("music_cozy", 0.65, [(3, 7, 10), (-4, 0, 3), (-2, 2, 5), (3, 7, 10)],
 # menang: semangat
 song("music_happy", 0.36, [(3, 7, 10), (8, 12, 15), (10, 14, 17), (3, 7, 10)],
      [(0, 15, 1), (1, 19, 1), (2, 22, 2), (4, 24, 1), (5, 22, 1), (6, 20, 2), (8, 22, 1), (9, 26, 1), (10, 29, 2), (12, 27, 4)], decay=3)
+
+# ---- alat dan bahan baru ----
+BAMBOO, BAMBOO_HI, STEEL = (132, 176, 80, 255), (176, 210, 112, 255), (160, 164, 176, 255)
+
+def bamboo(d):
+    for x, top in ((4, 6), (10, 2), (16, 9)):
+        d.rectangle((x, top, x + 3, 34), fill=BAMBOO)
+        d.line((x + 1, top, x + 1, 34), fill=BAMBOO_HI)
+        for y in range(top + 6, 34, 8):
+            d.line((x, y, x + 3, y), fill=(92, 128, 56, 255))
+        d.polygon([(x + 3, top + 4), (x + 8, top), (x + 5, top + 6)], fill=(96, 150, 70, 255))
+
+small("bamboo", 24, 36, bamboo)
+
+def vine(d):
+    d.ellipse((2, 6, 21, 18), fill=(52, 104, 66, 255))
+    for x in (5, 10, 15):
+        d.arc((x - 4, 2, x + 4, 16), 180, 360, fill=(150, 190, 90, 255), width=2)
+        d.ellipse((x - 1, 9, x + 2, 12), fill=(96, 160, 80, 255))
+
+small("vine", 24, 20, vine)
+
+def stump(d):
+    d.rectangle((3, 6, 18, 15), fill=(120, 80, 50, 255))
+    d.ellipse((3, 2, 18, 10), fill=(196, 154, 104, 255))
+    d.ellipse((7, 4, 14, 8), outline=(150, 108, 70, 255))
+    d.line((2, 15, 6, 12), fill=(120, 80, 50, 255), width=2)
+
+small("stump", 22, 17, stump)
+
+def bench(d):
+    d.rectangle((3, 8, 28, 12), fill=(166, 118, 74, 255))
+    d.line((3, 8, 28, 8), fill=(196, 154, 104, 255))
+    for x in (5, 24):
+        d.rectangle((x, 13, x + 2, 19), fill=(120, 80, 50, 255))
+    d.polygon([(9, 4), (13, 2), (15, 7), (10, 7)], fill=(150, 150, 160, 255))
+    d.line((17, 6, 26, 4), fill=(120, 80, 48, 255), width=2)
+
+small("bench", 32, 21, bench)
+
+icon("knife", lambda d: (d.polygon([(13, 1), (14, 4), (8, 10), (6, 8)], fill=STEEL), d.line((7, 9, 3, 13), fill=BROWN, width=3), d.line((5, 8, 8, 11), fill=(196, 84, 70, 255))))
+icon("axe", lambda d: (d.line((4, 14, 11, 3), fill=BROWN, width=2), d.polygon([(8, 2), (13, 1), (15, 7), (11, 8), (10, 5)], fill=STEEL)))
+icon("rod", lambda d: (d.line((2, 14, 13, 2), fill=BAMBOO, width=2), d.line((13, 2, 13, 10), fill=CREAM), d.arc((10, 8, 14, 13), 0, 180, fill=STEEL)))
+icon("bamboo", lambda d: (d.rectangle((3, 3, 6, 14), fill=BAMBOO), d.rectangle((9, 1, 12, 12), fill=BAMBOO), [d.line((x, y, x + 3, y), fill=(92, 128, 56, 255)) for x, y in ((3, 8), (9, 6))]))
+icon("vine", lambda d: (d.arc((2, 3, 13, 13), 0, 360, fill=(120, 170, 80, 255), width=2), d.arc((5, 6, 11, 11), 0, 360, fill=(96, 140, 66, 255), width=1)))
+icon("fish", lambda d: (d.ellipse((2, 5, 11, 11), fill=(110, 170, 220, 255)), d.polygon([(10, 8), (14, 4), (14, 12)], fill=(90, 140, 200, 255)), d.point((4, 7), fill=OUT)))
+save("chop", [s * 1.6 for s in voice(0.12, 180, 90, 0.6, breath=0.5)])

@@ -9,14 +9,23 @@ const LIST := {
 	"food": {"title": "Perut kosong", "optional": false, "need": {"shell": 4}, "at": "fire"},
 	"letter": {"title": "Surat dalam botol", "optional": true, "need": {"paper": 3}, "at": ""},
 	"friend": {"title": "Teman berbulu", "optional": true, "need": {}, "at": ""},
+	"knife": {"title": "Pisau batu", "optional": false, "need": {"stone": 3, "wood": 2, "leaf": 2}, "at": "bench"},
+	"axe": {"title": "Kapak pertama", "optional": false, "need": {"stone": 4, "wood": 3, "vine": 3}, "at": "bench"},
+	"rod": {"title": "Pancing bambu", "optional": false, "need": {"bamboo": 3, "vine": 2}, "at": "bench"},
 	"crab": {"title": "Tetangga bercapit", "optional": true, "need": {"shell": 2}, "at": "crab"},
 }
 
-const LABEL := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun", "shell": "Kerang", "paper": "Sobekan", "worm": "Cacing"}
+const LABEL := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun", "shell": "Kerang", "paper": "Sobekan", "worm": "Cacing", "bamboo": "Bambu", "vine": "Rambat", "fish": "Ikan"}
 const PLACE := {"tent": "bangun tenda", "fire": "di api unggun", "crab": "taruh di lubang"}
 
-const ITEM_NAME := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun", "shell": "Kerang", "paper": "Sobekan surat", "worm": "Cacing"}
+const ITEM_NAME := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun", "shell": "Kerang", "paper": "Sobekan surat", "worm": "Cacing", "bamboo": "Bambu", "vine": "Tanaman rambat", "fish": "Ikan", "knife": "Pisau batu", "axe": "Kapak batu", "rod": "Pancing bambu"}
 const ITEM_DESC := {
+	"bamboo": "Ringan tapi kuat. Ditebang pakai pisau. Bahan pancing.",
+	"vine": "Serat yang alot, enak buat tali. Dipotong pakai pisau.",
+	"fish": "Hasil mancing sendiri. Nanti bisa dimasak.",
+	"knife": "Pisau batu buatan Leo. Buat motong bambu dan rambat.",
+	"axe": "Kapak batu buatan Leo. Buat nebang tunggul.",
+	"rod": "Pancing buatan Leo. Buat mancing di tepi air.",
 	"wood": "Ranting kering dari pantai. Bahan tenda dan api. Muncul lagi tidak lama setelah diambil.",
 	"stone": "Batu bulat seukuran kepalan. Buat menahan tenda dan melingkari api.",
 	"leaf": "Daun lebar yang lentur. Dijadikan atap tenda.",
@@ -24,7 +33,11 @@ const ITEM_DESC := {
 	"paper": "Potongan surat basah. Tulisannya cuma kebaca kalau lengkap.",
 	"worm": "Digali dari gundukan yang bergerak. Ayam dan bebek suka banget.",
 }
+const TOOLS := ["knife", "axe", "rod"]
 const DESC := {
+	"knife": "Batu diasah, diikat daun ke gagang kayu. Rakit di meja kerja. Bisa motong bambu dan tanaman rambat.",
+	"axe": "Lebih berat dari pisau. Rakit di meja kerja. Bisa nebang tunggul, dapat kayu banyak.",
+	"rod": "Bambu lentur dan serat rambat. Rakit di meja kerja. Berdiri di tepi air, tekan A, tarik saat ada tanda seru.",
 	"tent": "Tempat tidur pertama Leo. Kumpulin bahan, lalu bangun di tanah bertanda di rumput.",
 	"fire": "Malam di pulau dingin. Susun kayu dan batu di dekat tenda.",
 	"food": "Perut sudah bunyi. Cari kerang di tepi air, lalu bakar di api unggun.",

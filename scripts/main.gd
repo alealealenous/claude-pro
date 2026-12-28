@@ -34,8 +34,15 @@ const START := Vector2(540, 560)
 const TENT_POS := Vector2(576, 258)  # di rumput, aman dari ombak
 const FIRE_POS := Vector2(644, 276)
 const CRAB_POS := Vector2(760, 530)
+const BENCH_POS := Vector2(512, 274)
+# sumber bahan yang butuh alat: [jenis, alat, hasil, jumlah, posisi]
+const HARVEST := [
+	["bamboo", "knife", "bamboo", 1, [Vector2(380, 238), Vector2(440, 268), Vector2(780, 236), Vector2(866, 266), Vector2(250, 248)]],
+	["vine", "knife", "vine", 1, [Vector2(330, 280), Vector2(724, 282), Vector2(180, 272), Vector2(900, 226), Vector2(420, 226), Vector2(680, 232), Vector2(1060, 280)]],
+	["stump", "axe", "wood", 3, [Vector2(296, 236), Vector2(822, 282), Vector2(1000, 262)]],
+]
 
-var inventory := {"wood": 0, "stone": 0, "leaf": 0, "shell": 0, "paper": 0, "worm": 0}
+var inventory := {"wood": 0, "stone": 0, "leaf": 0, "shell": 0, "paper": 0, "worm": 0, "bamboo": 0, "vine": 0, "fish": 0}
 var confidence := 5
 var state := "scene"  # "play" = pemain bisa bergerak, "scene" = cerita berjalan
 var active: Array[String] = []
@@ -43,6 +50,9 @@ var done: Array[String] = []
 var today: Array[String] = []  # mission yang selesai sejak tidur terakhir
 
 var _items: Array[Sprite2D] = []
+var _plants: Array[Sprite2D] = []
+var _fishing := 0  # 0 tidak, 1 menunggu, 2 disambar
+var _fish_time := 0.0
 var _worms: Array[Sprite2D] = []
 var _solids: Array[Vector2] = []
 var _logs: Array[Rect2] = []  # rintangan yang bisa dilompati
@@ -193,6 +203,12 @@ func _load_game() -> void:
 		start_mission("fire")
 	if "fire" in done:
 		start_mission("food")
+	if "food" in done:
+		start_mission("knife")
+	if "knife" in done:
+		start_mission("axe")
+	if "axe" in done:
+		start_mission("rod")
 	if "letter" in active and _ready_for("letter"):
 		_complete("letter")
 
@@ -249,7 +265,7 @@ func _build_props() -> void:
 			_prop("palm" if i % 3 == 0 else "bush", p)
 	for i in 26:
 		var p := Vector2(30 + i * 43 + randf_range(-12, 12), randf_range(230, 285))
-		if absf(p.x - 600) > 110:
+		if absf(p.x - 600) > 110 and not HARVEST.any(func(g: Array) -> bool: return g[4].any(func(s: Vector2) -> bool: return s.distance_to(p) < 34)):
 			_prop("palm", p)
 			_solids.append(p)
 	for i in 320:
@@ -258,7 +274,7 @@ func _build_props() -> void:
 		var deco: String = ["tuft", "tuft", "flower", "bush"][i % 4] if on_grass else ["tuft", "starfish", "shell_deco", "tuft"][i % 4]
 		if deco == "shell_deco" or (deco == "bush" and i % 3 != 0):
 			continue
-		if p.distance_to(TENT_POS) > 55 and p.distance_to(FIRE_POS) > 30:
+		if p.distance_to(TENT_POS) > 55 and p.distance_to(FIRE_POS) > 30 and p.distance_to(BENCH_POS) > 30:
 			_prop(deco, p)
 	_prop("wreck", Vector2(480, 596))
 	_solids.append(Vector2(480, 594))
@@ -268,6 +284,17 @@ func _build_props() -> void:
 	for p in [Vector2(500, 450), Vector2(690, 370), Vector2(240, 520)]:
 		_prop("log_v", p)
 		_logs.append(Rect2(p.x - 6, p.y - 28, 12, 28))
+	_prop("bench", BENCH_POS)
+	_solids.append(BENCH_POS)
+	for group in HARVEST:
+		for p in group[4]:
+			var plant := _prop(group[0], p)
+			plant.set_meta("tool", group[1])
+			plant.set_meta("gives", group[2])
+			plant.set_meta("amount", group[3])
+			_plants.append(plant)
+			if group[0] != "vine":
+				_solids.append(p)
 	tent.texture = _tex("tent_spot")
 	tent.position = TENT_POS
 	tent.offset = Vector2(0, -18)
@@ -277,7 +304,7 @@ func _build_props() -> void:
 	fire.offset = Vector2(0, -7)
 	fire.visible = false
 	world.add_child(fire)
-	for spec in [["wood", 16, 300, 590], ["stone", 12, 310, 595], ["leaf", 16, 200, 420], ["shell", 14, 540, 600]]:
+	for spec in [["wood", 20, 300, 590], ["stone", 20, 310, 595], ["leaf", 16, 200, 420], ["shell", 14, 540, 600]]:
 		var placed := 0
 		while placed < spec[1]:
 			# separuh bahan di sekitar kemah supaya tidak perlu jalan jauh
@@ -412,7 +439,7 @@ func _nearest(list: Array[Sprite2D]) -> Sprite2D:
 	return null
 
 func _place_position(place: String) -> Vector2:
-	return {"tent": TENT_POS, "fire": FIRE_POS, "crab": CRAB_POS}[place]
+	return {"tent": TENT_POS, "fire": FIRE_POS, "crab": CRAB_POS, "bench": BENCH_POS}[place]
 
 ## Mission aktif yang tempat penyelesaiannya ada di dekat Leo. Yang bahannya cukup didahulukan.
 func _mission_here() -> String:
@@ -476,6 +503,9 @@ func _on_action() -> void:
 		return
 	if state != "play" or _jumping:
 		return
+	if _fishing > 0:
+		_reel()
+		return
 	var item := _nearest(_items)
 	var worm := _nearest(_worms)
 	var id := _mission_here()
@@ -485,6 +515,12 @@ func _on_action() -> void:
 		_dig(worm)
 	elif not animals.nearest().is_empty():
 		_feed(animals.nearest())
+	elif _fishing > 0:
+		_reel()
+	elif id == "" and _nearest_plant():
+		_harvest(_nearest_plant())
+	elif id == "" and _can_fish():
+		_cast()
 	elif id == "" and _at_tent_door():
 		_enter_tent()
 	elif id != "":
@@ -547,6 +583,72 @@ func _sleep() -> void:
 	fade.queue_free()
 	hud.toast("calendar", str(sky.day()))
 	save_game()
+
+func _nearest_plant() -> Sprite2D:
+	for plant in _plants:
+		if plant.visible and plant.position.distance_to(leo.position) < 26:
+			return plant
+	return null
+
+func _harvest(plant: Sprite2D) -> void:
+	var tool: String = plant.get_meta("tool")
+	if not tool in done:
+		_float_icon(tool, "?", plant.position)
+		return
+	var kind: String = plant.get_meta("gives")
+	var amount: int = plant.get_meta("amount")
+	inventory[kind] += amount
+	stats["items"] += amount
+	_sound("chop")
+	_float_icon(kind, "+%d" % amount, plant.position)
+	plant.visible = false
+	get_tree().create_timer(RESPAWN * 2).timeout.connect(func() -> void: plant.visible = true)
+	save_game()
+
+func _can_fish() -> bool:
+	return "rod" in done and leo.position.y > SHORE_Y - 14
+
+func _cast() -> void:
+	_fishing = 1
+	_fish_time = randf_range(1.5, 3.5)
+	_facing = 0
+	leo.frame = 0
+	_sound("splash")
+	_float_icon("rod", "...", leo.position)
+
+## Tarik pancing: berhasil hanya saat ikan sedang menyambar.
+func _reel() -> void:
+	var caught := _fishing == 2
+	_stop_fishing()
+	if not caught:
+		_float_icon("no", "", leo.position)
+		return
+	inventory.fish += 1
+	stats["items"] += 1
+	_sound("pickup")
+	_float_icon("fish", "+1", leo.position)
+	save_game()
+	if inventory.fish == 1:
+		_boost(5)
+		await _say(Story.FIRST_FISH)
+		state = "play"
+
+func _stop_fishing() -> void:
+	_fishing = 0
+	emote.visible = false
+
+func _update_fishing(delta: float) -> void:
+	_fish_time -= delta
+	if _fish_time > 0.0:
+		return
+	if _fishing == 1:
+		_fishing = 2
+		_fish_time = 1.0  # waktu untuk menekan A
+		_show_emote("shock")
+		_sound("splash")
+	else:
+		_stop_fishing()
+		_float_icon("no", "", leo.position)
 
 func _pick(item: Sprite2D) -> void:
 	var kind: String = item.get_meta("kind")
@@ -659,7 +761,18 @@ func _complete(id: String) -> void:
 			start_mission("food")
 		"food":
 			await _say(Story.FOOD_DONE)
-			await _say(Story.NO_FARM_YET)
+			start_mission("knife")
+			await _say(Story.KNIFE_START)
+		"knife":
+			await _say(Story.KNIFE_DONE)
+			start_mission("axe")
+			await _say(Story.AXE_START)
+		"axe":
+			await _say(Story.AXE_DONE)
+			start_mission("rod")
+			await _say(Story.ROD_START)
+		"rod":
+			await _say(Story.ROD_DONE)
 		"letter":
 			await _say(Story.LETTER_DONE)
 		"crab":
@@ -749,6 +862,11 @@ func _process(delta: float) -> void:
 			leo.position.y += step.y
 		moved = leo.position.distance_to(before)
 	_turn(dir)
+	if _fishing > 0:
+		if dir != Vector2.ZERO:
+			_stop_fishing()
+		else:
+			_update_fishing(delta)
 	if moved > 0.0:
 		# Frame mengikuti jarak tempuh, jadi kaki tidak meluncur.
 		_walk = fposmod(_walk + moved / (RUN_STRIDE if running else WALK_STRIDE), 1.0)
@@ -793,6 +911,13 @@ func _update_hint() -> void:
 		hud.hint = ["A", "heart"]
 	elif id != "":
 		hud.hint = ["A", id]
+	elif _fishing > 0:
+		hud.hint = ["A", "rod"]
+	elif _nearest_plant():
+		var tool: String = _nearest_plant().get_meta("tool")
+		hud.hint = ["A", tool if tool in done else "no"]
+	elif _can_fish():
+		hud.hint = ["A", "rod"]
 	elif _at_tent_door():
 		hud.hint = ["A", "tent"]
 	elif _jump_target() != Vector2.INF:

@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Badge ikon di layar, plus menu pop-up (Leo, Tas, Mission). Game berhenti selama menu terbuka.
 
 const ICONS := ["wood", "stone", "leaf", "shell", "paper", "worm", "tent", "fire", "food", "letter", "crab", "friend",
-	"bag", "list", "close", "sun", "cloud", "rain", "snow", "spring", "summer", "autumn", "winter", "star", "heart", "no", "calendar", "sleep"]
+	"bag", "list", "close", "sun", "cloud", "rain", "snow", "spring", "summer", "autumn", "winter", "star", "heart", "no", "calendar", "sleep", "knife", "axe", "rod", "bamboo", "vine", "fish"]
 const WEATHER_ICON := {"clear": "sun", "cloudy": "cloud", "rain": "rain", "snow": "snow"}
 const SEASON_ICON := ["spring", "summer", "autumn", "winter"]
 const PANEL := Rect2(100, 62, 440, 262)
@@ -99,6 +99,11 @@ func _process(delta: float) -> void:
 	_toast_time -= delta
 	_pad.queue_redraw()
 
+## Isi tas: bahan yang dimiliki, lalu alat yang sudah dibuat.
+func _bag_entries() -> Array:
+	var entries: Array = game.inventory.keys().filter(func(k: String) -> bool: return game.inventory[k] > 0)
+	return entries + game.Missions.TOOLS.filter(func(t: String) -> bool: return t in game.done)
+
 func _slot_rect(i: int) -> Rect2:
 	return Rect2(PANEL.position + Vector2(24 + (i % 7) * 57, 26 + int(i / 7.0) * 74), Vector2(50, 64))
 
@@ -108,11 +113,12 @@ func _mission_rect(i: int) -> Rect2:
 ## Buka keterangan barang atau mission yang diketuk.
 func _open_card(pos: Vector2) -> void:
 	if tab == 1:
-		var kinds: Array = game.inventory.keys()
-		for i in kinds.size():
-			var kind: String = kinds[i]
-			if _slot_rect(i).has_point(pos) and game.inventory[kind] > 0:
-				detail = [kind, game.Missions.ITEM_NAME[kind], game.Missions.ITEM_DESC[kind], "Punya: %d" % game.inventory[kind]]
+		var entries := _bag_entries()
+		for i in entries.size():
+			var kind: String = entries[i]
+			if _slot_rect(i).has_point(pos):
+				var status: String = "Alat" if kind in game.Missions.TOOLS else "Punya: %d" % game.inventory[kind]
+				detail = [kind, game.Missions.ITEM_NAME[kind], game.Missions.ITEM_DESC[kind], status]
 	elif tab == 2:
 		var ids: Array = game.active + game.done
 		for i in mini(ids.size(), 10):
@@ -268,13 +274,15 @@ func _draw_clock(center: Vector2, minutes: int) -> void:
 	_pad.draw_line(center, center + Vector2.from_angle(minute) * 14, INK, 2.0, true)
 
 func _draw_bag() -> void:
-	var kinds: Array = game.inventory.keys()
+	var entries := _bag_entries()
 	for i in 21:
 		var rect := _slot_rect(i)
 		_box(rect, PAPER_DARK, EDGE, 2, 6)
-		if i < kinds.size() and game.inventory[kinds[i]] > 0:
-			_icon(kinds[i], rect.position + Vector2(9, 8))
-			_text("%d" % game.inventory[kinds[i]], rect.position + Vector2(0, 56), 14, INK, 50, HORIZONTAL_ALIGNMENT_CENTER)
+		if i < entries.size():
+			var kind: String = entries[i]
+			_icon(kind, rect.position + Vector2(9, 8))
+			if kind in game.inventory:
+				_text("%d" % game.inventory[kind], rect.position + Vector2(0, 56), 14, INK, 50, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_missions() -> void:
 	var ids: Array = game.active + game.done

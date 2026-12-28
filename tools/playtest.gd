@@ -63,10 +63,27 @@ func _collect(kind: String, amount: int) -> void:
 			game._on_action()
 	_check(game.inventory[kind] >= amount, "stok %s kurang" % kind)
 
+## Potong atau tebang sampai stok cukup.
+func _cut(kind: String, amount: int) -> void:
+	for plant in game._plants:
+		if game.inventory[kind] >= amount:
+			return
+		if plant.get_meta("gives") == kind and plant.visible:
+			game.leo.position = plant.position + Vector2(0, 14)
+			_check(not game._blocked(game.leo.position), "%s tidak bisa didekati di %s" % [kind, plant.position])
+			for press in 4:
+				if not plant.visible or game.state != "play":
+					break
+				game._on_action()
+	_check(game.inventory[kind] >= amount, "hasil potong %s kurang" % kind)
+
 func _finish(id: String) -> void:
 	var m: Dictionary = game.Missions.LIST[id]
 	for kind in m.need:
-		_collect(kind, m.need[kind])
+		if kind in ["bamboo", "vine"]:
+			_cut(kind, m.need[kind])
+		else:
+			_collect(kind, m.need[kind])
 	game.leo.position = game._place_position(m.at) + Vector2(0, 26)
 	game._on_action()
 	await _settle()
@@ -115,8 +132,12 @@ func _run() -> void:
 	await _finish("crab")
 	for i in 3:
 		game.leo.position = game._worms[i].position
-		game._on_action()
-		await _settle()
+		# barang yang tergeletak di dekatnya terambil dulu, baru bisa menggali
+		for press in 4:
+			if not game._worms[i].visible:
+				break
+			game._on_action()
+			await _settle()
 	_check("letter" in game.done, "mission surat tidak selesai")
 	await _shot("akhir")
 	# hewan: kejar, ditolak sekali, lalu jinak setelah tiga cacing
@@ -139,6 +160,32 @@ func _run() -> void:
 		await _settle()
 		await _shot("musim%d" % s)
 	game.sky.restore(2, 100.0)
+	# alat: tanpa pisau belum bisa memotong, lalu rakit pisau, kapak, pancing
+	_check("knife" in game.active, "mission pisau tidak muncul")
+	var cane: Sprite2D = game._plants[0]
+	game.leo.position = cane.position + Vector2(0, 14)
+	game._on_action()
+	_check(game.inventory.bamboo == 0, "bambu terpotong tanpa pisau")
+	await _finish("knife")
+	await _finish("axe")
+	var wood_before: int = game.inventory.wood
+	_cut("wood", wood_before + 3)
+	await _finish("rod")
+	game.leo.position = Vector2(640, game.SHORE_Y - 4)
+	_check(game._can_fish(), "tidak bisa mancing di tepi air")
+	game._cast()
+	for i in 80:
+		if game._fishing == 2:
+			break
+		await _wait(0.1)
+	await _shot("mancing")
+	game._on_action()
+	await _settle()
+	_check(game.inventory.fish == 1, "ikan tidak didapat")
+	_touch_hud(game.hud.menu_button.get_center())
+	_touch_hud(game.hud._tab_rect(1).get_center())
+	await _shot("alat")
+	_touch_hud(game.hud.CLOSE.get_center())
 	# masuk tenda: waktu berhenti, lalu keluar
 	game.leo.position = game.TENT_POS + Vector2(0, 26)
 	game._on_action()

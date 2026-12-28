@@ -139,3 +139,37 @@ static func journal(day: int, wins: Array) -> Array:
 		["choice", options],
 		["leo", "Udah ah. Tidur. Besok kita lanjut.", "happy"],
 	]
+
+const KNIFE_START := [
+	["leo", "Tangan gue lecet matahin ranting mulu. Butuh pisau, nih.", "think"],
+	["mind", "Lo? Bikin pisau? Yang ada jari lo ilang.", ""],
+	["leo", "Makanya pelan-pelan. Rakit di meja kayu deket tenda.", ""],
+]
+
+const KNIFE_DONE := [
+	["leo", "Tajem! Beneran tajem, woy!", "happy"],
+	["mind", "...Awas jarinya.", ""],
+	["leo", "Cie, khawatir.", "happy"],
+	["mind", "Apaan sih.", ""],
+]
+
+const AXE_START := [["leo", "Kalau pisau bisa, kapak juga bisa, dong? Tunggul-tunggul itu sayang banget.", "think"]]
+
+const AXE_DONE := [
+	["leo", "HAH! Sekali tebas, kebelah!", "happy"],
+	["mind", "Otot lo yang kebelah besok.", ""],
+	["leo", "Biarin. Pegel tanda kerja.", ""],
+]
+
+const ROD_START := [["leo", "Ikan lompat-lompat mulu, kayak ngeledek. Gue bikin pancing, deh.", "think"]]
+
+const ROD_DONE := [
+	["leo", "Pancing jadi! Sekarang tinggal sabar.", "happy"],
+	["mind", "Sabar? Lo?", ""],
+	["leo", "Iya. Lagi belajar.", ""],
+]
+
+const FIRST_FISH := [
+	["leo", "DAPET! Gue dapet ikan!", "happy"],
+	["mind", "...Gede juga.", ""],
+]
