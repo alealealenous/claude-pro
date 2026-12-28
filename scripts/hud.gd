@@ -9,6 +9,7 @@ const PANEL := Rect2(100, 62, 440, 262)
 const CLOSE := Rect2(502, 22, 38, 38)
 
 const Screen := preload("res://scripts/screen.gd")
+const EXIT := Rect2(240, 328, 160, 30)
 const EDGE := Color("8a4b22")
 const WOOD := Color("d98a3d")
 const PAPER := Color("ffd796")
@@ -53,6 +54,12 @@ func toggle() -> void:
 		game.touch.release()
 	game.touch.visible = not open
 
+## Simpan lalu kembali ke layar judul (halaman web tidak bisa menutup dirinya sendiri).
+func save_and_exit() -> void:
+	game.state = _state_before
+	game.save_game()
+	get_tree().reload_current_scene()
+
 func _tab_rect(i: int) -> Rect2:
 	return Rect2(PANEL.position.x + 14 + i * 46, PANEL.position.y - 38, 42, 42)
 
@@ -64,6 +71,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if CLOSE.has_point(event.position - Screen.pad(self)):
 				toggle()
+				return
+			if EXIT.has_point(event.position - Screen.pad(self)):
+				save_and_exit()
 				return
 			if not detail.is_empty():
 				detail = []  # ketuk di mana saja untuk kembali
@@ -207,6 +217,8 @@ func _draw_popup() -> void:
 	_box(PANEL, PAPER, WOOD, 6, 10)
 	_box(CLOSE, PAPER)
 	_icon("close", CLOSE.position + Vector2(5, 5), 28)
+	_box(EXIT, Color("bfe08a"))
+	_text("Simpan & Keluar", Vector2(EXIT.position.x, EXIT.position.y + 21), 15, Color("2f5a1e"), EXIT.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	if detail.is_empty():
 		[_draw_leo, _draw_bag, _draw_missions][tab].call()
 	else:

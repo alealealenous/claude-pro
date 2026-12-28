@@ -204,6 +204,16 @@ func _run() -> void:
 	_check(game.sky.season == 2 and game.animals.is_tame(game.animals.list[0]), "musim atau hewan tidak kembali")
 	_check(game.state == "play" and game.leo.position == Vector2(600, 320), "posisi tidak kembali")
 	_check(game.tent.texture.resource_path.ends_with("tent.png") and game.fire.hframes == 2, "camp tidak kembali")
+	# tombol Simpan & Keluar: kembali ke layar judul, progres tetap ada
+	current_scene = game
+	var kept: int = game.confidence
+	_touch_hud(game.hud.menu_button.get_center())
+	_touch_hud(game.hud.EXIT.get_center())
+	await _wait(0.5)
+	game = current_scene
+	_check(game != null and game.state == "menu" and game.menu.open, "tidak kembali ke layar judul")
+	game.menu.choose("continue")
+	_check(game.confidence == kept and game.state == "play", "progres hilang setelah keluar")
 	if not failed:
 		print("LULUS: semua mission bisa diselesaikan, percaya diri %d%%" % game.confidence)
 		quit()
