@@ -8,17 +8,19 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#14101c;font:bold 15px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 button{position:fixed;border:3px solid #8a4b22;background:#ffd796;color:#4a2a18;border-radius:50%;width:66px;height:66px;font:bold 14px system-ui}
-#a{right:16px;bottom:78px}#b{right:92px;bottom:18px}#z{right:12px;top:12px;width:52px;height:52px}
+#a{right:16px;bottom:78px}#b{right:92px;bottom:18px}#z{right:12px;top:12px;width:52px;height:52px}#who{right:74px;top:12px;width:52px;height:52px;font-size:12px}
 #info{position:fixed;left:12px;top:10px;color:#ffe9c4;text-shadow:0 1px 3px #000;pointer-events:none}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="info">Tes Leo baru<br><span id="mode">diam</span></div>
-<button id="a">Ambil</button><button id="b">Lari</button><button id="z">Zoom</button>
+<div id="info"><b id="nm">Ale</b><br><span id="mode">diam</span></div>
+<button id="a">Ambil</button><button id="b">Lari</button><button id="z">Zoom</button><button id="who">Ganti</button>
 <script>
 const FW=40,FH=48,c=document.getElementById('c'),g=c.getContext('2d'),sheet=new Image();
-sheet.src='data:image/png;base64,__SHEET__';
+const CHARS=[{name:'Ale',src:'data:image/png;base64,__SHEET__',walk:8},{name:'Denis',src:'data:image/png;base64,__DENIS__',walk:6}];
+let who=0;sheet.src=CHARS[0].src;
+document.getElementById('who').onpointerdown=()=>{who=1-who;sheet.src=CHARS[who].src;document.getElementById('nm').textContent=CHARS[who].name;};
 const ROW={down:0,up:1,left:2,right:3};
 let dir='down',x=0,y=0,walk=0,pick=0,run=false,zoom=3,stick=null,vec=[0,0],keys={};
 function size(){c.width=innerWidth;c.height=innerHeight;}
@@ -39,11 +41,11 @@ function tick(now){
  if(kx||ky){const d=Math.hypot(kx,ky);vx=kx/d;vy=ky/d;}
  const running=run||keys.s,moving=(vx||vy)&&pick<=0;
  let col=0,label='diam';
- if(pick>0){pick-=dt;col=17+Math.min(3,Math.floor((0.5-pick)/0.125));label='ambil';}
+ if(pick>0){pick-=dt;col=1+CHARS[who].walk*2+Math.min(3,Math.floor((0.5-pick)/0.125));label='ambil';}
  else if(moving){
   const speed=running?115:60;x+=vx*speed*dt;y+=vy*speed*dt;
   if(Math.abs(vx)>Math.abs(vy)*1.15)dir=vx<0?'left':'right';else if(Math.abs(vy)>Math.abs(vx)*1.15)dir=vy<0?'up':'down';
-  walk+=speed*dt/(running?68:34);col=(running?9:1)+Math.floor(walk*8)%8;label=running?'lari':'jalan';
+  walk+=speed*dt/(running?68:34);const n=CHARS[who].walk;col=(running?1+n:1)+Math.floor(walk*n)%n;label=running?'lari':'jalan';
  }else walk=0;
  const w=c.width/zoom,h=c.height/zoom;
  x=Math.max(-w/2+12,Math.min(w/2-12,x));y=Math.max(-h/2+40,Math.min(h/2-6,y));
