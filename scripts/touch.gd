@@ -38,6 +38,15 @@ func _button_at(pos: Vector2) -> String:
 			return key
 	return ""
 
+## Lepas semua sentuhan, misalnya saat menu dibuka.
+func release() -> void:
+	_stick_finger = -1
+	_b_finger = -1
+	b_held = false
+	_knob = Vector2.ZERO
+	direction = Vector2.ZERO
+	_pad.queue_redraw()
+
 func _move_stick(pos: Vector2) -> void:
 	_knob = (pos - STICK_POS).limit_length(STICK_R)
 	direction = _knob / STICK_R if _knob.length() > 9 else Vector2.ZERO

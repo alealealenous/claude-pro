@@ -31,6 +31,12 @@ func _shot(name: String) -> void:
 		await _wait(0.5)
 		root.get_texture().get_image().save_png("%s/%s.png" % [shots, name])
 
+func _touch_hud(pos: Vector2) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = pos
+	e.pressed = true
+	game.hud._input(e)
+
 func _check(ok: bool, what: String) -> void:
 	if not ok:
 		failed = true
@@ -130,6 +136,16 @@ func _run() -> void:
 		await _settle()
 		await _shot("musim%d" % s)
 	game.sky.restore(2, 100.0)
+	# menu pop-up: buka lewat sentuhan, game berhenti, tiga tab, tutup
+	_touch_hud(game.hud.MENU_BUTTON.get_center())
+	_check(game.hud.open and game.state == "paused" and not game.touch.visible, "menu tidak terbuka")
+	for i in 3:
+		_touch_hud(game.hud._tab_rect(i).get_center())
+		_check(game.hud.tab == i, "tab %d tidak terpilih" % i)
+		await _shot("tab%d" % i)
+	_touch_hud(game.hud.CLOSE.get_center())
+	_check(not game.hud.open and game.state == "play" and game.touch.visible, "menu tidak tertutup")
+	await _shot("hud")
 	# tutup lalu buka lagi: simpanan harus kembali
 	game.leo.position = Vector2(600, 320)
 	game.save_game()

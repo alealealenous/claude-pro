@@ -50,7 +50,7 @@ func _draw_menu() -> void:
 		_pad.draw_rect(rect, Color("d9a55c") if i == _selected else Color("3a2a24"))
 		_pad.draw_rect(rect, Color("d9a55c"), false, 3.0)
 		_text(options[i][1], rect.position.y + 27, 18)
-	_text("PC: panah jalan, A ambil, S lari/lompat", 340, 13)
+	_text("PC: panah jalan, A ambil, S lari/lompat, E menu", 340, 13)
 
 func choose(id: String) -> void:
 	if id == "ask" or id == "back":

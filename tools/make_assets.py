@@ -466,3 +466,57 @@ for i in range(n):
     crash.append(low * env * 1.5)
 save("crash", crash)
 print("aset selesai")
+
+# ---- ikon antarmuka 16x16 ----
+ICONS = SPR / "icons"
+ICONS.mkdir(exist_ok=True)
+
+def icon(name, fn, line=True):
+    img, d = new(16, 16)
+    fn(d)
+    (outline(img) if line else img).save(ICONS / f"{name}.png")
+
+def fit(name, src, box=None):
+    """Ikon dari sprite yang sudah ada, dikecilkan ke 16x16."""
+    s = Image.open(SPR / f"{src}.png")
+    if box:
+        s = s.crop(box)
+    s = s.crop(s.getbbox())
+    if max(s.size) > 16:
+        r = 16 / max(s.size)
+        s = s.resize((max(1, round(s.width * r)), max(1, round(s.height * r))), Image.NEAREST)
+    img, _ = new(16, 16)
+    img.paste(s, ((16 - s.width) // 2, (16 - s.height) // 2))
+    img.save(ICONS / f"{name}.png")
+
+for name in ("wood", "stone", "leaf", "shell"):
+    fit(name, name)
+fit("tent", "tent", None)
+fit("fire", "fire", (0, 0, 20, 21))
+fit("crab", "crab", (0, 0, 15, 12))
+fit("friend", "chicken", (0, 0, 16, 16))
+fit("worm", "worm", (0, 0, 16, 14))
+
+BROWN, CREAM, GREY = (150, 104, 62, 255), (246, 232, 196, 255), (150, 160, 184, 255)
+SUN, CLOUD, DROP = (246, 190, 50, 255), (232, 236, 246, 255), (80, 150, 220, 255)
+icon("paper", lambda d: (d.polygon([(3, 2), (12, 3), (11, 13), (8, 11), (5, 14), (3, 12)], fill=CREAM), [d.line((5, y, 9, y), fill=BROWN) for y in (5, 7, 9)]))
+icon("letter", lambda d: (d.rounded_rectangle((5, 5, 11, 14), radius=2, fill=(120, 196, 170, 255)), d.rectangle((7, 2, 9, 5), fill=(120, 196, 170, 255)), d.rectangle((7, 1, 9, 2), fill=BROWN), d.rectangle((6, 8, 10, 11), fill=CREAM)))
+icon("food", lambda d: (d.ellipse((2, 4, 11, 11), fill=(232, 150, 80, 255)), d.polygon([(10, 7), (14, 3), (14, 12)], fill=(232, 150, 80, 255)), d.point((4, 7), fill=OUT)))
+icon("bag", lambda d: (d.arc((5, 1, 10, 7), 180, 360, fill=BROWN, width=2), d.rounded_rectangle((2, 5, 13, 14), radius=3, fill=(196, 84, 70, 255)), d.rectangle((6, 8, 9, 10), fill=SUN)))
+icon("list", lambda d: (d.rectangle((3, 2, 12, 13), fill=CREAM), [(d.point((5, y), fill=RED), d.line((7, y, 10, y), fill=BROWN)) for y in (5, 8, 11)]))
+icon("close", lambda d: (d.line((3, 3, 12, 12), fill=RED, width=3), d.line((12, 3, 3, 12), fill=RED, width=3)))
+icon("sun", lambda d: (d.ellipse((5, 5, 10, 10), fill=SUN), [d.line(l, fill=SUN) for l in ((7, 1, 7, 3), (7, 12, 7, 14), (1, 7, 3, 7), (12, 7, 14, 7), (3, 3, 4, 4), (11, 11, 12, 12), (3, 12, 4, 11), (11, 4, 12, 3))]))
+def cloud(d, y=0):
+    for box in ((1, 6, 8, 11), (4, 3, 11, 11), (8, 6, 14, 11)):
+        d.ellipse((box[0], box[1] + y, box[2], box[3] + y), fill=CLOUD)
+icon("cloud", cloud)
+icon("rain", lambda d: (cloud(d, -2), [d.line((x, 11, x - 1, 14), fill=DROP) for x in (5, 8, 11)]))
+icon("snow", lambda d: (cloud(d, -2), [d.rectangle((x, y, x + 1, y + 1), fill=(255, 255, 255, 255)) for x, y in ((3, 11), (7, 13), (11, 11))]))
+icon("spring", lambda d: ([d.ellipse((x - 3, y - 3, x + 2, y + 2), fill=(248, 170, 190, 255)) for x, y in ((8, 5), (5, 8), (11, 8), (6, 12), (10, 12))], d.ellipse((6, 7, 9, 10), fill=SUN)))
+icon("summer", lambda d: ([d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=SUN) for x, y in ((8, 3), (8, 12), (3, 8), (12, 8), (4, 4), (11, 4), (4, 11), (11, 11))], d.ellipse((5, 5, 10, 10), fill=(120, 80, 48, 255))))
+icon("autumn", lambda d: (d.polygon([(8, 1), (10, 5), (14, 5), (12, 9), (13, 12), (8, 11), (3, 12), (4, 9), (2, 5), (6, 5)], fill=(214, 110, 46, 255)), d.line((8, 8, 8, 14), fill=BROWN)))
+icon("winter", lambda d: [d.line(l, fill=(210, 236, 255, 255)) for l in ((7, 2, 7, 13), (2, 7, 13, 7), (3, 3, 12, 12), (12, 3, 3, 12))])
+icon("star", lambda d: d.polygon([(8, 1), (10, 6), (14, 6), (11, 9), (12, 14), (8, 11), (4, 14), (5, 9), (2, 6), (6, 6)], fill=SUN))
+icon("heart", lambda d: (d.ellipse((2, 3, 8, 9), fill=RED), d.ellipse((7, 3, 13, 9), fill=RED), d.polygon([(2, 7), (13, 7), (8, 13), (7, 13)], fill=RED)))
+icon("no", lambda d: (d.ellipse((2, 2, 13, 13), fill=RED), d.ellipse((5, 5, 10, 10), fill=CREAM), d.line((4, 11, 11, 4), fill=RED, width=2)))
+icon("calendar", lambda d: (d.rectangle((2, 3, 13, 13), fill=CREAM), d.rectangle((2, 3, 13, 6), fill=RED), [d.rectangle((x, y, x + 1, y + 1), fill=BROWN) for x in (4, 7, 10) for y in (8, 11)]))

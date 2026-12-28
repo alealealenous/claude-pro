@@ -11,6 +11,7 @@ const Menu := preload("res://scripts/menu.gd")
 const Save := preload("res://scripts/save.gd")
 const Season := preload("res://scripts/season.gd")
 const Animals := preload("res://scripts/animals.gd")
+const Hud := preload("res://scripts/hud.gd")
 const AUTOSAVE := 4.0
 
 const MAP := Vector2i(72, 46)  # dalam tile 16px
@@ -57,12 +58,7 @@ var dialog := Dialog.new()
 var touch := Touch.new()
 var wildlife := Wildlife.new()
 var shade := ColorRect.new()
-var hud := CanvasLayer.new()
-var hud_items := Label.new()
-var hud_goal := Label.new()
-var bar := ProgressBar.new()
-var hint := Label.new()
-var toast := Label.new()
+var hud := Hud.new()
 var sfx := AudioStreamPlayer.new()
 var steps := AudioStreamPlayer.new()
 var surf := Surf.new()
@@ -70,7 +66,6 @@ var menu := Menu.new()
 var sky := Season.new()
 var animals := Animals.new()
 var ground := Node2D.new()
-var hud_season := Label.new()
 var _ground_tiles := {"grass": [], "jungle": []}
 var _pending_season := -1
 var _met_animal := false
@@ -108,10 +103,8 @@ func _ready() -> void:
 	add_child(sky)
 	sky.season_changed.connect(_on_season)
 	sky.day_changed.connect(func(day: int) -> void:
-		hud_season.text = sky.label()
-		_announce("Hari ke-%d" % day)
+		hud.toast("calendar", str(day))
 		save_game())
-	sky.weather_changed.connect(func(_w: String) -> void: hud_season.text = sky.label())
 	_apply_season()
 	dialog.line_started.connect(_on_line)
 	dialog.finished.connect(_on_dialog_finished)
@@ -136,7 +129,7 @@ func _on_season(season: int) -> void:
 	_apply_season()
 	if state == "play":
 		_pending_season = season
-		_announce(sky.NAMES[season] + ", hari ke-1")
+		hud.toast(hud.SEASON_ICON[season], "1")
 
 func _apply_season() -> void:
 	var suffix: String = ["", "", "_autumn", "_winter"][sky.season]
@@ -148,7 +141,6 @@ func _apply_season() -> void:
 	ground.modulate = Color.WHITE if sky.season == 3 else tint
 	world.modulate = tint
 	leo.self_modulate = Color(1.0 / tint.r, 1.0 / tint.g, 1.0 / tint.b)  # warna Leo tetap
-	hud_season.text = sky.label()
 
 func save_game() -> void:
 	if not ("tent" in active or "tent" in done):
@@ -162,7 +154,6 @@ func _load_game() -> void:
 	for kind in inventory:
 		inventory[kind] = int(data.get("inventory", {}).get(kind, 0))
 	confidence = int(data.get("confidence", 5))
-	bar.value = confidence
 	active.assign(data.get("active", []))
 	done.assign(data.get("done", []))
 	_gate_count = int(data.get("gate", 0))
@@ -179,7 +170,6 @@ func _load_game() -> void:
 		leo.position = START
 	animals.restore(data.get("animals", []))
 	state = "play"
-	_update_hud()
 	# kalau halaman ditutup di tengah adegan, lanjutkan rantai mission-nya
 	if "tent" in done:
 		start_mission("fire")
@@ -321,11 +311,6 @@ func _stand() -> void:
 	leo.vframes = 4
 	leo.offset = Vector2(0, -32)
 
-func _outlined(label: Label) -> void:
-	label.add_theme_color_override("font_outline_color", Color("2b1e24"))
-	label.add_theme_constant_override("outline_size", 6)
-	hud.add_child(label)
-
 func _build_ui() -> void:
 	var night_layer := CanvasLayer.new()
 	night_layer.layer = 1
@@ -334,39 +319,10 @@ func _build_ui() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	night_layer.add_child(shade)
 	add_child(night_layer)
-
-	hud.layer = 3
-	add_child(hud)
-	var caption := Label.new()
-	caption.text = "Percaya diri"
-	for label in [hud_items, hud_goal, hint, toast, caption, hud_season]:
-		_outlined(label)
-	hud_goal.position = Vector2(10, 6)
-	hud_goal.add_theme_font_size_override("font_size", 13)
-	caption.position = Vector2(500, 6)
-	caption.add_theme_font_size_override("font_size", 13)
-	hud_items.position = Vector2(500, 108)
-	hud_season.position = Vector2(500, 58)
-	hud_season.add_theme_font_size_override("font_size", 13)
-	hud_items.add_theme_font_size_override("font_size", 13)
-	bar.position = Vector2(500, 28)
-	bar.size = Vector2(130, 10)
-	bar.show_percentage = false
-	bar.value = confidence
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("ffcf6b")
-	bar.add_theme_stylebox_override("fill", fill)
-	hud.add_child(bar)
-	hint.position = Vector2(140, 330)
-	hint.size = Vector2(330, 24)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast.position = Vector2(0, 90)
-	toast.size = Vector2(640, 30)
-	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast.add_theme_color_override("font_color", Color("ffcf6b"))
-	toast.modulate.a = 0.0
 	add_child(dialog)
 	add_child(touch)
+	hud.game = self
+	add_child(hud)
 
 func _sound(name: String) -> void:
 	sfx.stream = load("res://assets/sounds/%s.wav" % name)
@@ -384,7 +340,6 @@ func _show_emote(mood: String) -> void:
 ## Tampilkan dialog. Pakai "await _say(...)" untuk menunggu sampai selesai.
 func _say(lines: Array) -> void:
 	state = "scene"
-	hint.visible = false
 	hud.visible = false
 	dialog.play(lines)
 	await dialog.finished
@@ -401,14 +356,6 @@ func _on_dialog_finished() -> void:
 
 func _boost(amount: int) -> void:
 	confidence = mini(confidence + amount, 100)
-	create_tween().tween_property(bar, "value", float(confidence), 0.4)
-
-func _announce(text: String) -> void:
-	toast.text = text
-	var tween := create_tween()
-	tween.tween_property(toast, "modulate:a", 1.0, 0.2)
-	tween.tween_interval(2.2)
-	tween.tween_property(toast, "modulate:a", 0.0, 0.5)
 
 func start_mission(id: String) -> void:
 	if id in active or id in done:
@@ -416,10 +363,8 @@ func start_mission(id: String) -> void:
 	active.append(id)
 	if id == "fire":
 		fire.visible = true
-	var tag := "Mission opsional" if Missions.LIST[id].optional else "Mission baru"
-	_announce("%s: %s" % [tag, Missions.LIST[id].title])
+	hud.toast(id)
 	_sound("mission")
-	_update_hud()
 	save_game()
 
 func _ready_for(id: String) -> bool:
@@ -428,24 +373,6 @@ func _ready_for(id: String) -> bool:
 		if inventory[kind] < need[kind]:
 			return false
 	return true
-
-func _update_hud() -> void:
-	var bag: Array[String] = []
-	for kind in inventory:
-		if inventory[kind] > 0:
-			bag.append("%s %d" % [Missions.LABEL[kind], inventory[kind]])
-	hud_items.text = "\n".join(bag)
-	var lines: Array[String] = []
-	for id in active:
-		var m: Dictionary = Missions.LIST[id]
-		lines.append("%s%s" % [m.title, "  (opsional)" if m.optional else ""])
-		var parts: Array[String] = []
-		for kind in m.need:
-			parts.append("%s %d/%d" % [Missions.LABEL[kind], mini(inventory[kind], m.need[kind]), m.need[kind]])
-		if _ready_for(id) and m.at != "":
-			parts.append("> " + Missions.PLACE[m.at])
-		lines.append("  " + "  ".join(parts))
-	hud_goal.text = "\n".join(lines)
 
 func _nearest(list: Array[Sprite2D]) -> Sprite2D:
 	for node in list:
@@ -534,47 +461,53 @@ func _pick(item: Sprite2D) -> void:
 	_items.erase(item)
 	item.queue_free()
 	_sound("pickup")
-	_float_text("+1 " + Missions.LABEL[kind], spot)
-	_update_hud()
+	_float_icon(kind, "+1", spot)
 	save_game()
 	# bahan tumbuh lagi setelah beberapa saat
 	get_tree().create_timer(RESPAWN).timeout.connect(_add_item.bind(kind, spot))
 
-func _float_text(text: String, at: Vector2) -> void:
+## Ikon kecil yang melayang naik dari suatu titik di dunia.
+func _float_icon(icon: String, text: String, at: Vector2) -> void:
+	var node := Node2D.new()
+	node.position = at + Vector2(-10, -30)
+	node.z_index = 10
+	var sprite := Sprite2D.new()
+	sprite.texture = _tex("icons/" + icon)
+	sprite.scale = Vector2(0.75, 0.75)
+	node.add_child(sprite)
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 8)
 	label.add_theme_color_override("font_outline_color", Color("2b1e24"))
 	label.add_theme_constant_override("outline_size", 3)
-	label.position = at + Vector2(-14, -26)
-	label.z_index = 10
-	add_child(label)
-	var tween := label.create_tween()
-	tween.tween_property(label, "position:y", label.position.y - 16, 0.7)
-	tween.tween_callback(label.queue_free)
+	label.position = Vector2(7, -7)
+	node.add_child(label)
+	add_child(node)
+	var tween := node.create_tween()
+	tween.tween_property(node, "position:y", node.position.y - 16, 0.8)
+	tween.tween_callback(node.queue_free)
 
 func _feed(animal: Dictionary) -> void:
 	var at: Vector2 = animal.node.position
 	match animals.feed(animal, inventory.worm):
 		"nofood":
-			_float_text("Butuh cacing", at)
+			_float_icon("worm", "?", at)
 		"refuse":
 			_sound("cluck")
-			_float_text("Nolak!", at)
+			_float_icon("no", "!", at)
 			await _say(Story.FIRST_REFUSE)
 			state = "play"
 		"eat":
 			inventory.worm -= 1
 			_sound("cluck")
-			_float_text("Percaya %d/%d" % [animal.trust, animals.TRUST_NEEDED], at)
+			_float_icon("heart", "%d/%d" % [animal.trust, animals.TRUST_NEEDED], at)
 		"tame":
 			inventory.worm -= 1
 			_sound("cluck")
 			_show_emote("heart")
-			_float_text("%s jinak!" % animals.NAMES[animal.kind], at)
+			_float_icon("heart", "!", at)
 			start_mission("friend")
 			_complete("friend")
-	_update_hud()
 	save_game()
 
 func _dig(worm: Sprite2D) -> void:
@@ -582,20 +515,18 @@ func _dig(worm: Sprite2D) -> void:
 	worm.visible = false
 	get_tree().create_timer(RESPAWN).timeout.connect(func() -> void: worm.visible = true)
 	inventory.worm += 1
-	_float_text("+1 Cacing", worm.position + Vector2(0, -10))
+	_float_icon("worm", "+1", worm.position + Vector2(0, -12))
 	if "letter" in done:
 		_sound("pickup")
-		_update_hud()
 		save_game()
 		return
 	inventory.paper += 1
 	_sound("pickup")
-	_float_text("+1 Sobekan", worm.position)
+	_float_icon("paper", "+1", worm.position)
 	if not "letter" in active:
 		await _say(Story.LETTER_START)
 		state = "play"
 		start_mission("letter")
-	_update_hud()
 	save_game()
 	if _ready_for("letter"):
 		_complete("letter")
@@ -606,7 +537,6 @@ func _complete(id: String) -> void:
 		inventory[kind] -= Missions.LIST[id].need[kind]
 	active.erase(id)
 	done.append(id)
-	_update_hud()
 	_sound("build")
 	_boost(8 if Missions.LIST[id].optional else 20)
 	if id == "tent":
@@ -618,7 +548,7 @@ func _complete(id: String) -> void:
 		_light_fire()
 	save_game()
 	await get_tree().create_timer(0.8).timeout
-	_announce("Mission selesai: " + Missions.LIST[id].title)
+	hud.toast("star", "+%d" % (8 if Missions.LIST[id].optional else 20))
 	match id:
 		"tent":
 			await _say(Story.BUILT)
@@ -754,19 +684,19 @@ func _process(delta: float) -> void:
 		save_game()
 	_check_triggers(dir)
 
+## Badge petunjuk: tombol apa dan untuk apa.
 func _update_hint() -> void:
 	var item := _nearest(_items)
 	var id := _mission_here()
-	var text := ""
 	if item:
-		text = "A: ambil %s" % Missions.LABEL[item.get_meta("kind")].to_lower()
+		hud.hint = ["A", item.get_meta("kind")]
 	elif _nearest(_worms):
-		text = "A: gali"
+		hud.hint = ["A", "worm"]
 	elif not animals.nearest().is_empty():
-		text = "A: kasih cacing"
+		hud.hint = ["A", "heart"]
 	elif id != "":
-		text = "A: " + Missions.PLACE[Missions.LIST[id].at]
+		hud.hint = ["A", id]
 	elif _jump_target() != Vector2.INF:
-		text = "B / S: lompat"
-	hint.text = text
-	hint.visible = text != ""
+		hud.hint = ["B", "wood"]
+	else:
+		hud.hint = []
