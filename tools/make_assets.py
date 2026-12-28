@@ -31,71 +31,161 @@ def outline(img):
                     break
     return out
 
-HAIR_HI, SKIN_SH = (104, 72, 60, 255), (206, 146, 108, 255)
-JACKET, JACKET_SH = (232, 236, 244, 255), (170, 180, 204, 255)
-NEON, SHOE, BLUSH = (56, 214, 226, 255), (48, 44, 62, 255), (232, 130, 112, 255)
-WHITE = (255, 255, 255, 255)
-W, H = 24, 32
+# ---- Leo: 48x64, tampil setengah ukuran di game supaya detailnya halus ----
+HAIR_HI, HAIR_MID, HAIR_SH = (128, 90, 70, 255), (84, 58, 50, 255), (46, 31, 30, 255)
+SKIN_HI, SKIN_SH = (246, 204, 164, 255), (206, 146, 108, 255)
+JACKET, JACKET_SH, JACKET_HI = (228, 232, 242, 255), (166, 176, 202, 255), (250, 252, 255, 255)
+PANTS_SH, SHIRT_SH = (46, 56, 90, 255), (158, 66, 56, 255)
+NEON, SHOE, BLUSH = (56, 214, 226, 255), (48, 44, 62, 255), (234, 138, 118, 255)
+IRIS, WHITE = (96, 62, 52, 255), (255, 255, 255, 255)
+W, H = 48, 64
+WALK = RUN = 6
+COLS = 1 + WALK + RUN  # diam, jalan, lari
 
-def leo(direction, frame):
-    """Leo gaya chibi 24x32: kepala besar, jaket terang bergaris neon."""
-    img, d = new(W, H)
-    b = 1 if frame else 0
-    side = direction in ("left", "right")
-    lift = {0: (0, 0), 1: (2, 0), 2: (0, 2)}[frame]
-    # kaki dan sepatu
-    for x, up in ((8, lift[0]), (13, lift[1])):
-        d.rectangle((x, 25, x + 2, 29 - up), fill=PANTS)
-        d.rectangle((x, 29 - up, x + 2, 30 - up), fill=SHOE)
-        d.point((x + 1, 30 - up), fill=NEON)
-    # badan
-    d.rectangle((7, 18 + b, 16, 25), fill=JACKET)
-    d.rectangle((14, 18 + b, 16, 25), fill=JACKET_SH)
-    d.line((7, 25, 16, 25), fill=PANTS)
-    if direction == "down":
-        d.rectangle((10, 18 + b, 13, 24), fill=SHIRT)
-        d.line((9, 19 + b, 9, 24), fill=NEON)
-        d.line((14, 19 + b, 14, 24), fill=NEON)
-    elif direction == "up":
-        d.line((8, 21 + b, 15, 21 + b), fill=NEON)
+def limb(d, pts, color, width):
+    d.line(pts, fill=color, width=width, joint="curve")
+    r = width / 2 - 0.5
+    for x, y in pts:
+        d.ellipse((x - r, y - r, x + r, y + r), fill=color)
+
+def shoe(d, x, y, forward):
+    d.rounded_rectangle((x - 4 - (2 if forward < 0 else 0), y - 2, x + 3 + (2 if forward > 0 else 0), y + 2), radius=2, fill=SHOE)
+    d.line((x - 2, y + 1, x + 2, y + 1), fill=NEON)
+
+def eye(d, x, y):
+    d.rounded_rectangle((x, y, x + 4, y + 7), radius=2, fill=OUT)
+    d.rectangle((x + 1, y + 4, x + 3, y + 6), fill=IRIS)
+    d.rectangle((x + 1, y + 1, x + 2, y + 2), fill=WHITE)
+    d.point((x + 3, y + 5), fill=WHITE)
+
+def head_front(d, y, back):
+    d.ellipse((8, 22 + y, 13, 28 + y), fill=SKIN)
+    d.ellipse((35, 22 + y, 40, 28 + y), fill=SKIN)
+    d.rounded_rectangle((11, 9 + y, 36, 35 + y), radius=11, fill=SKIN)
+    d.ellipse((9, 3 + y, 38, 27 + y), fill=HAIR)
+    if back:
+        d.rounded_rectangle((10, 8 + y, 37, 32 + y), radius=11, fill=HAIR)
+        d.arc((14, 7 + y, 33, 30 + y), 190, 300, fill=HAIR_MID, width=3)
+        d.line((23, 30 + y, 24, 33 + y), fill=HAIR_SH)
     else:
-        d.line((9, 19 + b, 9, 24), fill=NEON)
-    # lengan
-    for x in ((11,) if side else (5, 17)):
-        d.rectangle((x, 19 + b, x + 1, 22 + b), fill=JACKET_SH if side else JACKET)
-        d.rectangle((x, 23 + b, x + 1, 24 + b), fill=SKIN)
-    # kepala
-    d.rounded_rectangle((4, 4 + b, 19, 18 + b), radius=5, fill=SKIN)
-    d.rounded_rectangle((3, 2 + b, 20, 10 + b), radius=4, fill=HAIR)
-    d.polygon([(8, 2 + b), (11, b), (12, 2 + b), (16, b), (16, 3 + b)], fill=HAIR)
-    d.line((7, 4 + b, 11, 3 + b), fill=HAIR_HI)
-    d.point([(13, 4 + b), (14, 4 + b)], fill=HAIR_HI)
-    if direction == "up":
-        d.rounded_rectangle((3, 2 + b, 20, 16 + b), radius=5, fill=HAIR)
-        d.line((7, 5 + b, 11, 4 + b), fill=HAIR_HI)
-    elif direction == "down":
-        d.polygon([(3, 8 + b), (10, 8 + b), (6, 11 + b), (3, 12 + b)], fill=HAIR)
-        d.polygon([(20, 8 + b), (13, 8 + b), (18, 10 + b), (20, 12 + b)], fill=HAIR)
-        for x in (7, 14):
-            d.rectangle((x, 11 + b, x + 2, 14 + b), fill=OUT)
-            d.point((x, 11 + b), fill=WHITE)
-        d.point([(5, 15 + b), (6, 15 + b), (17, 15 + b), (18, 15 + b)], fill=BLUSH)
-        d.line((11, 16 + b, 12, 16 + b), fill=SKIN_SH)
-    else:  # hadap kiri
-        d.polygon([(20, 7 + b), (12, 7 + b), (15, 11 + b), (16, 15 + b), (20, 14 + b)], fill=HAIR)
-        d.polygon([(3, 8 + b), (9, 8 + b), (4, 11 + b)], fill=HAIR)
-        d.rectangle((6, 11 + b, 8, 14 + b), fill=OUT)
-        d.point((6, 11 + b), fill=WHITE)
-        d.point([(9, 15 + b), (10, 15 + b)], fill=BLUSH)
-    img = outline(img)
+        # poni menyamping dan jambang
+        d.polygon([(10, 14 + y), (27, 10 + y), (22, 17 + y), (16, 19 + y), (13, 24 + y), (10, 26 + y)], fill=HAIR)
+        d.polygon([(27, 10 + y), (37, 14 + y), (37, 26 + y), (34, 22 + y), (33, 18 + y), (26, 16 + y)], fill=HAIR)
+        for x in (15, 28):
+            d.line((x, 20 + y, x + 4, 20 + y), fill=HAIR_SH)
+            eye(d, x, 22 + y)
+        d.ellipse((12, 29 + y, 16, 31 + y), fill=BLUSH)
+        d.ellipse((31, 29 + y, 35, 31 + y), fill=BLUSH)
+        d.point([(23, 29 + y), (24, 29 + y)], fill=SKIN_SH)
+        d.line((22, 32 + y, 25, 32 + y), fill=SHIRT_SH)
+        d.point([(21, 31 + y), (26, 31 + y)], fill=SKIN_SH)
+    d.polygon([(19, 4 + y), (23, y), (25, 4 + y), (31, 1 + y), (31, 6 + y)], fill=HAIR)
+    d.arc((13, 6 + y, 30, 20 + y), 200, 290, fill=HAIR_HI, width=2)
+    d.line((27, 7 + y, 31, 9 + y), fill=HAIR_MID, width=2)
+
+def head_side(d, x, y):
+    """Hadap kiri."""
+    d.rounded_rectangle((11 + x, 9 + y, 35 + x, 35 + y), radius=11, fill=SKIN)
+    d.point([(10 + x, 27 + y), (10 + x, 28 + y)], fill=SKIN)
+    d.ellipse((10 + x, 3 + y, 39 + x, 28 + y), fill=HAIR)
+    d.polygon([(11 + x, 14 + y), (24 + x, 13 + y), (15 + x, 18 + y), (11 + x, 22 + y)], fill=HAIR)
+    d.polygon([(23 + x, 14 + y), (39 + x, 14 + y), (37 + x, 31 + y), (30 + x, 33 + y), (29 + x, 22 + y)], fill=HAIR)
+    d.ellipse((26 + x, 23 + y, 31 + x, 29 + y), fill=SKIN)
+    d.point((28 + x, 26 + y), fill=SKIN_SH)
+    d.line((14 + x, 20 + y, 18 + x, 20 + y), fill=HAIR_SH)
+    eye(d, 14 + x, 22 + y)
+    d.ellipse((18 + x, 29 + y, 22 + x, 31 + y), fill=BLUSH)
+    d.line((14 + x, 31 + y, 16 + x, 31 + y), fill=SHIRT_SH)
+    d.polygon([(21 + x, 4 + y), (25 + x, y), (27 + x, 4 + y), (34 + x, 2 + y), (33 + x, 7 + y)], fill=HAIR)
+    d.arc((14 + x, 6 + y, 32 + x, 20 + y), 210, 300, fill=HAIR_HI, width=2)
+
+def leo_side(d, mode, i):
+    run = mode == "run"
+    if mode == "idle":
+        phases, lean, bob = None, 0, 0
+    else:
+        p = 2 * math.pi * i / (RUN if run else WALK)
+        phases, lean = (p, p + math.pi), -4 if run else -1
+        bob = -round(abs(math.sin(p)) * 3) if run else round(abs(math.sin(p)))
+
+    def leg(ph, color, x_shift):
+        hip = (24 + x_shift, 49 + bob)
+        if ph is None:
+            foot = (hip[0], 60)
+            limb(d, [hip, foot], color, 5)
+        else:
+            swing = math.sin(ph) * (0.95 if run else 0.5)
+            bend = max(0.0, math.cos(ph)) * (1.5 if run else 0.8)
+            knee = (hip[0] - 6 * math.sin(swing), hip[1] + 6 * math.cos(swing))
+            foot = (knee[0] - 6 * math.sin(swing - bend), min(60, knee[1] + 6 * math.cos(swing - bend)))
+            limb(d, [hip, knee, foot], color, 5)
+        shoe(d, round(foot[0]), round(foot[1]), -1)
+
+    def arm(ph, color, x_shift):
+        top = (24 + x_shift + lean, 40 + bob)
+        swing = 0 if ph is None else -math.sin(ph) * (1.1 if run else 0.55)
+        elbow = (top[0] - 5 * math.sin(swing), top[1] + 5 * math.cos(swing))
+        fore = swing + (1.4 if run else 0.2)
+        hand = (elbow[0] - 5 * math.sin(fore), elbow[1] + 5 * math.cos(fore))
+        limb(d, [top, elbow, hand], color, 4)
+        d.ellipse((hand[0] - 2, hand[1] - 2, hand[0] + 2, hand[1] + 2), fill=SKIN)
+
+    far, near = phases[::-1] if phases else (None, None)
+    arm(far, JACKET_SH, 2)
+    leg(far, PANTS_SH, 2)
+    d.polygon([(18 + lean, 37 + bob), (30 + lean, 37 + bob), (29, 51 + bob), (19, 51 + bob)], fill=JACKET)
+    d.polygon([(27 + lean, 37 + bob), (30 + lean, 37 + bob), (29, 51 + bob), (26, 51 + bob)], fill=JACKET_SH)
+    d.line((20 + lean, 38 + bob, 20, 49 + bob), fill=NEON)
+    d.line((19, 50 + bob, 29, 50 + bob), fill=PANTS_SH, width=2)
+    leg(near, PANTS, -1)
+    head_side(d, lean, bob)
+    arm(near, JACKET, 0)
+
+def leo_front(d, mode, i, back):
+    run = mode == "run"
+    p = 0 if mode == "idle" else 2 * math.pi * i / (RUN if run else WALK)
+    s = 0 if mode == "idle" else math.sin(p)
+    bob = 0 if mode == "idle" else (-round(abs(s) * 3) if run else round(abs(s)))
+    amp = 6 if run else 3
+    for x, lift in ((20, max(0, s) * amp), (28, max(0, -s) * amp)):
+        foot = 60 - round(lift)
+        limb(d, [(x, 49 + bob), (x, foot)], PANTS if x < 24 else PANTS_SH, 6)
+        shoe(d, x, foot, 0)
+    for side, sw in ((-1, s), (1, -s)):
+        x = 24 + side * 10
+        hand = (x + side * (1 if run else 2), (47 if run else 50) + bob + round(sw * (4 if run else 2)))
+        limb(d, [(x - side, 40 + bob), hand], JACKET if side < 0 else JACKET_SH, 4)
+        d.ellipse((hand[0] - 2, hand[1] - 1, hand[0] + 2, hand[1] + 3), fill=SKIN)
+    d.rounded_rectangle((16, 36 + bob, 32, 51 + bob), radius=4, fill=JACKET)
+    d.rectangle((28, 39 + bob, 32, 49 + bob), fill=JACKET_SH)
+    d.line((17, 39 + bob, 17, 48 + bob), fill=JACKET_HI)
+    if back:
+        d.line((17, 43 + bob, 31, 43 + bob), fill=NEON, width=2)
+    else:
+        d.polygon([(21, 36 + bob), (27, 36 + bob), (26, 49 + bob), (22, 49 + bob)], fill=SHIRT)
+        d.line((20, 37 + bob, 21, 49 + bob), fill=NEON)
+        d.line((28, 37 + bob, 27, 49 + bob), fill=NEON)
+    d.line((17, 50 + bob, 31, 50 + bob), fill=PANTS_SH, width=2)
+    head_front(d, bob, back)
+
+def leo(direction, mode, i=0):
+    img, d = new(W, H)
+    if direction in ("left", "right"):
+        leo_side(d, mode, i)
+    else:
+        leo_front(d, mode, i, direction == "up")
+    padded, _ = new(W, H + 4)  # ruang di atas supaya rambut tidak terpotong saat melompat lari
+    padded.paste(img, (0, 4))
+    img = outline(padded)
     return img.transpose(Image.FLIP_LEFT_RIGHT) if direction == "right" else img
 
-sheet, _ = new(W * 3, H * 4)
+sheet, _ = new(W * COLS, (H + 4) * 4)
 for row, direction in enumerate(("down", "up", "left", "right")):
-    for frame in range(3):
-        sheet.paste(leo(direction, frame), (frame * W, row * H))
+    frames = [("idle", 0)] + [("walk", i) for i in range(WALK)] + [("run", i) for i in range(RUN)]
+    for col, (mode, i) in enumerate(frames):
+        sheet.paste(leo(direction, mode, i), (col * W, row * (H + 4)))
 sheet.save(SPR / "leo.png")
-leo("down", 0).rotate(90, expand=True).save(SPR / "leo_lying.png")
+leo("down", "idle").rotate(90, expand=True).save(SPR / "leo_lying.png")
 
 def tile(base, specks, n):
     img = Image.new("RGBA", (16, 16), base)

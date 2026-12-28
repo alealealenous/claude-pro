@@ -7,7 +7,11 @@ const Touch := preload("res://scripts/touch.gd")
 
 const MAP := Vector2i(40, 23)  # dalam tile 16px
 const SHORE_Y := 19 * 16       # batas pasir dan laut
-const SPEED := 70.0
+const WALK_SPEED := 60.0
+const RUN_SPEED := 115.0
+const WALK_STRIDE := 26.0  # jarak (piksel dunia) untuk satu putaran animasi
+const RUN_STRIDE := 42.0
+const COLS := 13           # per baris sprite: 1 diam, 6 jalan, 6 lari
 const NEED := {"wood": 6, "stone": 4, "leaf": 6}
 const LABEL := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun"}
 const TENT_POS := Vector2(320, 170)
@@ -100,9 +104,10 @@ func _build_props() -> void:
 func _build_leo() -> void:
 	leo.texture = _tex("leo_lying")
 	leo.position = Vector2(290, 270)
-	leo.offset = Vector2(0, -12)
+	leo.offset = Vector2(0, -24)
+	leo.scale = Vector2(0.5, 0.5)
 	world.add_child(leo)
-	emote.position = Vector2(0, -38)
+	emote.position = Vector2(0, -74)
 	emote.visible = false
 	leo.add_child(emote)
 	camera.zoom = Vector2(2.5, 2.5)
@@ -114,9 +119,9 @@ func _build_leo() -> void:
 
 func _stand() -> void:
 	leo.texture = _tex("leo")
-	leo.hframes = 3
+	leo.hframes = COLS
 	leo.vframes = 4
-	leo.offset = Vector2(0, -15)
+	leo.offset = Vector2(0, -32)
 
 func _wake_up() -> void:
 	_stand()
@@ -182,8 +187,8 @@ func _show_emote(mood: String) -> void:
 		return
 	emote.texture = _tex("emote_" + mood)
 	_sound({"sad": "huhh", "happy": "hyahh", "shock": "hah", "think": "hmm"}[mood])
-	emote.scale = Vector2(0.2, 0.2)
-	create_tween().tween_property(emote, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	emote.scale = Vector2(0.4, 0.4)
+	create_tween().tween_property(emote, "scale", Vector2(2, 2), 0.25).set_trans(Tween.TRANS_BACK)
 
 func _say(lines: Array, after := Callable()) -> void:
 	_after_dialog = after
@@ -277,7 +282,7 @@ func _build_tent() -> void:
 	tent.texture = _tex("tent")
 	_solids.append(TENT_POS + Vector2(0, -6))
 	leo.position = TENT_POS + Vector2(0, 26)
-	leo.frame = 3
+	leo.frame = COLS
 	_facing = 1
 	_sound("build")
 	for kind in NEED:
@@ -319,29 +324,37 @@ func _blocked(pos: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	if state != "gather" or dialog.active:
-		if leo.hframes == 3:
-			leo.frame = _facing * 3
+		if leo.hframes == COLS:
+			leo.frame = _facing * COLS
 		return
 	var dir := touch.direction
 	var keys := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+	var running := dir.length() > 0.92  # joystick didorong penuh
 	if keys != Vector2.ZERO:
 		dir = keys.normalized()
+		running = Input.is_physical_key_pressed(KEY_SHIFT)
+	var moved := 0.0
 	if dir != Vector2.ZERO:
-		var step := dir * SPEED * delta
+		var step := dir.normalized() * (RUN_SPEED if running else WALK_SPEED) * delta
+		var before := leo.position
 		if not _blocked(leo.position + Vector2(step.x, 0)):
 			leo.position.x += step.x
 		if not _blocked(leo.position + Vector2(0, step.y)):
 			leo.position.y += step.y
+		moved = leo.position.distance_to(before)
 		if absf(dir.x) > absf(dir.y):
 			_facing = 3 if dir.x > 0 else 2
 		else:
 			_facing = 0 if dir.y > 0 else 1
-		_walk += delta * 8.0
-		leo.frame = _facing * 3 + [1, 0, 2, 0][int(_walk) % 4]
+	if moved > 0.0:
+		# Frame mengikuti jarak tempuh, jadi kaki tidak meluncur.
+		_walk = fposmod(_walk + moved / (RUN_STRIDE if running else WALK_STRIDE), 1.0)
+		leo.frame = _facing * COLS + (7 if running else 1) + int(_walk * 6) % 6
 	else:
-		leo.frame = _facing * 3
+		_walk = 0.0
+		leo.frame = _facing * COLS
 	var item := _nearest_item()
 	if item:
 		hint.text = "A / Spasi: ambil %s" % LABEL[item.get_meta("kind")].to_lower()
