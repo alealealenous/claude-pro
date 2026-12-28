@@ -138,7 +138,8 @@ TORSO = torso()
 # per frame: posisi kaki depan (x negatif = melangkah maju) dan tinggi angkatnya
 CYCLE = {
     "walk": {"x": [-6, -3, 0, 3, 5, 5, 1, -4], "lift": [0, 0, 0, 0, 1, 3, 4, 2], "bob": [0, 0, -1, -1, 0, 0, -1, -1], "lean": 0},
-    "run": {"x": [-8, -4, 1, 5, 7, 7, 1, -6], "lift": [1, 0, 0, 1, 4, 7, 7, 4], "bob": [0, 1, -1, -2, 0, 1, -1, -2], "lean": 2},
+    # lari ala Stardew: langkah lebar, rapat, langkah lebar, rapat (kaki berayun, bukan berputar)
+    "run": {"x": [-7, -6, 0, 1, 6, 5, 0, -2], "lift": [0, 0, 0, 0, 2, 3, 3, 2], "bob": [1, 1, -1, -1, 1, 1, -1, -1], "lean": 1},
 }
 
 def left_side(mode, i):
@@ -149,7 +150,7 @@ def left_side(mode, i):
     bob, lean, running = c["bob"][i], c["lean"], mode == "run"
     swing_near = -c["x"][i] * (0.9 if running else 0.8)
     swing_far = -c["x"][j] * (0.9 if running else 0.8)
-    raised = 3 if running else 0
+    raised = 2 if running else 0
     out = arm(swing_far, raised, True, bob)
     out = Image.alpha_composite(out, leg(c["x"][j], c["lift"][j], True, bob))
     out = Image.alpha_composite(out, leg(c["x"][i], c["lift"][i], False, bob))
