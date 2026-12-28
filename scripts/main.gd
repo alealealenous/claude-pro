@@ -91,6 +91,7 @@ var night := Night.new()
 var whisper := Whisper.new()
 var _idle := 0.0
 var _night_day := 0
+var _crab_mark := Sprite2D.new()  # penanda lubang kepiting yang benar
 var stats := {"items": 0, "digs": 0, "feeds": 0, "confidence_start": 5}
 var interior := Interior.new()
 var sfx := AudioStreamPlayer.new()
@@ -117,6 +118,10 @@ func _ready() -> void:
 	add_child(world)
 	_build_props()
 	_build_village()
+	_crab_mark.texture = _tex("icons/crab")
+	_crab_mark.z_index = 5
+	_crab_mark.visible = false
+	add_child(_crab_mark)
 	_build_leo()
 	_build_ui()
 	add_child(sfx)
@@ -1027,6 +1032,8 @@ func _process(delta: float) -> void:
 			_night_day = sky.day()
 			_mind("night")
 	_time += delta
+	_crab_mark.visible = "crab" in active
+	_crab_mark.position = CRAB_POS + Vector2(0, -20 + sin(_time * 4.0) * 3.0)
 	_gate_cooldown -= delta
 	for worm in _worms:
 		worm.frame = int(_time * 3) % 2

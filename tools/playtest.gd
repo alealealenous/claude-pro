@@ -303,6 +303,7 @@ func _run() -> void:
 	game._travel(Vector2(576, game.GATE_Y + 26))
 	await _wait(1.3)
 	_check(not game._in_village() and game.camera.limit_left == 0, "tidak bisa pulang dari desa")
+	_check(not game._crab_mark.visible, "penanda kepiting masih tampil setelah selesai")
 	# zoom lewat tombol
 	game.state = "play"
 	var level: int = game.zoom_level
