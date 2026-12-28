@@ -144,6 +144,17 @@ func _run() -> void:
 	await _wait(1.0)
 	_check(game.sky.elapsed == before, "waktu tidak berhenti di dalam tenda")
 	await _shot("dalam")
+	game.interior._leo.position = game.interior.BED + Vector2(30, 20)
+	await _shot("kamar")
+	var day_before: int = game.sky.day()
+	game._on_action()
+	for i in 200:
+		if game.state == "inside" and not game.dialog.active:
+			break
+		await _wait(0.1)
+		if game.dialog.active:
+			game.dialog.advance()
+	_check(game.sky.day() == day_before + 1 and game.state == "inside", "tidur tidak mengganti hari")
 	game.interior._leo.position = game.interior.DOOR
 	game._on_action()
 	_check(game.state == "play" and not game.interior.open, "tidak bisa keluar tenda")
@@ -154,6 +165,12 @@ func _run() -> void:
 		_touch_hud(game.hud._tab_rect(i).get_center())
 		_check(game.hud.tab == i, "tab %d tidak terpilih" % i)
 		await _shot("tab%d" % i)
+		if i == 2:
+			_touch_hud(game.hud._mission_rect(0).get_center())
+			_check(not game.hud.detail.is_empty(), "keterangan mission tidak terbuka")
+			await _shot("detail")
+			_touch_hud(Vector2(320, 200))
+			_check(game.hud.detail.is_empty() and game.hud.open, "tidak bisa kembali dari keterangan")
 	_touch_hud(game.hud.CLOSE.get_center())
 	_check(not game.hud.open and game.state == "play" and game.touch.visible, "menu tidak tertutup")
 	await _shot("hud")

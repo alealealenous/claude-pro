@@ -22,9 +22,10 @@ const SHORE_Y := 38 * 16       # batas pasir dan laut
 const GATE_Y := 13 * 16        # lewat sini = menuju dalam pulau (belum dibuka)
 const WALK_SPEED := 60.0
 const RUN_SPEED := 115.0
-const WALK_STRIDE := 26.0  # jarak (piksel dunia) untuk satu putaran animasi
-const RUN_STRIDE := 42.0
-const COLS := 13           # per baris sprite: 1 diam, 6 jalan, 6 lari
+const WALK_STRIDE := 34.0  # jarak (piksel dunia) untuk satu putaran animasi
+const RUN_STRIDE := 54.0
+const COLS := 17           # per baris sprite: 1 diam, 8 jalan, 8 lari
+const ACCEL := 620.0        # percepatan, supaya mulai dan berhenti tidak patah
 const RESPAWN := 35.0
 const START := Vector2(540, 560)
 const TENT_POS := Vector2(576, 258)  # di rumput, aman dari ombak
@@ -36,6 +37,7 @@ var confidence := 5
 var state := "scene"  # "play" = pemain bisa bergerak, "scene" = cerita berjalan
 var active: Array[String] = []
 var done: Array[String] = []
+var today: Array[String] = []  # mission yang selesai sejak tidur terakhir
 
 var _items: Array[Sprite2D] = []
 var _worms: Array[Sprite2D] = []
@@ -44,6 +46,7 @@ var _logs: Array[Rect2] = []  # rintangan yang bisa dilompati
 var _jumping := false
 var _facing := 0
 var _walk := 0.0
+var _velocity := Vector2.ZERO
 var _step_count := 0
 var _gate_count := 0
 var _gate_cooldown := 0.0
@@ -147,7 +150,7 @@ func _apply_season() -> void:
 func save_game() -> void:
 	if not ("tent" in active or "tent" in done):
 		return  # intro belum selesai
-	Save.write({"inventory": inventory, "confidence": confidence, "active": active, "done": done,
+	Save.write({"inventory": inventory, "confidence": confidence, "active": active, "done": done, "today": today,
 		"x": leo.position.x, "y": leo.position.y, "gate": _gate_count,
 		"season": sky.season, "season_time": sky.elapsed, "day_len": sky.DAY_SECONDS, "animals": animals.save_data()})
 
@@ -158,6 +161,7 @@ func _load_game() -> void:
 	confidence = int(data.get("confidence", 5))
 	active.assign(data.get("active", []))
 	done.assign(data.get("done", []))
+	today.assign(data.get("today", []))
 	_gate_count = int(data.get("gate", 0))
 	_stand()
 	sky.restore(int(data.get("season", 0)), float(data.get("season_time", 0.0)) * sky.DAY_SECONDS / float(data.get("day_len", 60.0)))
@@ -305,6 +309,8 @@ func _build_leo() -> void:
 	camera.limit_top = 0
 	camera.limit_right = MAP.x * 16
 	camera.limit_bottom = MAP.y * 16
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 9.0
 	leo.add_child(camera)
 
 func _stand() -> void:
@@ -432,7 +438,7 @@ func _try_jump() -> void:
 		return
 	_jumping = true
 	_sound("jump")
-	leo.frame = _facing * COLS + 8  # pose lari
+	leo.frame = _facing * COLS + 11  # pose lari
 	var start := leo.position
 	var arc := func(t: float) -> void:
 		leo.position = start.lerp(land, t)
@@ -444,7 +450,9 @@ func _try_jump() -> void:
 
 func _on_action() -> void:
 	if state == "inside":
-		if interior.near_door():
+		if interior.near_bed():
+			_sleep()
+		elif interior.near_door():
 			_sound("step1")
 			interior.leave()
 		return
@@ -477,6 +485,30 @@ func _enter_tent() -> void:
 	hud.hint = []
 	_sound("step2")
 	interior.enter()
+
+## Tidur di tikar: hari berganti, lalu Leo menulis jurnal.
+func _sleep() -> void:
+	state = "scene"
+	hud.hint = []
+	var day: int = sky.day()
+	var dark := ColorRect.new()
+	dark.color = Color(0, 0, 0, 0)
+	dark.size = Vector2(640, 360)
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	layer.add_child(dark)
+	add_child(layer)
+	await create_tween().tween_property(dark, "color:a", 1.0, 0.9).finished
+	_sound("mission")
+	sky.sleep()
+	await get_tree().create_timer(0.7).timeout
+	await create_tween().tween_property(dark, "color:a", 0.0, 0.9).finished
+	layer.queue_free()
+	await _say(Story.journal(day, today.map(func(id: String) -> String: return Missions.LIST[id].title)))
+	today.clear()
+	state = "inside"
+	hud.toast("calendar", str(sky.day()))
+	save_game()
 
 func _pick(item: Sprite2D) -> void:
 	var kind: String = item.get_meta("kind")
@@ -561,6 +593,7 @@ func _complete(id: String) -> void:
 		inventory[kind] -= Missions.LIST[id].need[kind]
 	active.erase(id)
 	done.append(id)
+	today.append(id)
 	_sound("build")
 	_boost(8 if Missions.LIST[id].optional else 20)
 	if id == "tent":
@@ -663,6 +696,7 @@ func _process(delta: float) -> void:
 	if _jumping:
 		return
 	if state != "play" or dialog.active:
+		_velocity = Vector2.ZERO
 		if leo.hframes == COLS:
 			leo.frame = _facing * COLS
 		return
@@ -674,22 +708,21 @@ func _process(delta: float) -> void:
 	if keys != Vector2.ZERO:
 		dir = keys.normalized()
 	var moved := 0.0
-	if dir != Vector2.ZERO:
-		var step := dir.normalized() * (RUN_SPEED if running else WALK_SPEED) * delta
+	var target := dir.normalized() * (RUN_SPEED if running else WALK_SPEED)
+	_velocity = _velocity.move_toward(target, ACCEL * delta)
+	if _velocity != Vector2.ZERO:
+		var step := _velocity * delta
 		var before := leo.position
 		if not _blocked(leo.position + Vector2(step.x, 0)):
 			leo.position.x += step.x
 		if not _blocked(leo.position + Vector2(0, step.y)):
 			leo.position.y += step.y
 		moved = leo.position.distance_to(before)
-		if absf(dir.x) > absf(dir.y):
-			_facing = 3 if dir.x > 0 else 2
-		else:
-			_facing = 0 if dir.y > 0 else 1
+	_turn(dir)
 	if moved > 0.0:
 		# Frame mengikuti jarak tempuh, jadi kaki tidak meluncur.
 		_walk = fposmod(_walk + moved / (RUN_STRIDE if running else WALK_STRIDE), 1.0)
-		leo.frame = _facing * COLS + (7 if running else 1) + int(_walk * 6) % 6
+		leo.frame = _facing * COLS + (9 if running else 1) + int(_walk * 8) % 8
 		var foot := int(_walk * 2)  # dua pijakan tiap putaran
 		if foot != _step_count:
 			_step_count = foot
@@ -707,6 +740,16 @@ func _process(delta: float) -> void:
 		_save_wait = AUTOSAVE
 		save_game()
 	_check_triggers(dir)
+
+## Arah hadap baru berganti sumbu kalau jelas, supaya tidak berkedip saat jalan serong.
+func _turn(dir: Vector2) -> void:
+	if dir == Vector2.ZERO:
+		return
+	var bias := 0.8 if _facing >= 2 else 1.25
+	if absf(dir.x) > absf(dir.y) * bias:
+		_facing = 3 if dir.x > 0 else 2
+	else:
+		_facing = 0 if dir.y > 0 else 1
 
 ## Badge petunjuk: tombol apa dan untuk apa.
 func _update_hint() -> void:

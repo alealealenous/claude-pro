@@ -39,7 +39,7 @@ PANTS_SH, SHIRT_SH = (46, 56, 90, 255), (158, 66, 56, 255)
 NEON, SHOE, BLUSH = (56, 214, 226, 255), (48, 44, 62, 255), (234, 138, 118, 255)
 IRIS, WHITE = (96, 62, 52, 255), (255, 255, 255, 255)
 W, H = 48, 64
-WALK = RUN = 6
+WALK = RUN = 8
 COLS = 1 + WALK + RUN  # diam, jalan, lari
 
 def limb(d, pts, color, width):
@@ -146,7 +146,7 @@ def leo_front(d, mode, i, back):
     p = 0 if mode == "idle" else 2 * math.pi * i / (RUN if run else WALK)
     s = 0 if mode == "idle" else math.sin(p)
     bob = 0 if mode == "idle" else (-round(abs(s) * 3) if run else round(abs(s)))
-    amp = 6 if run else 3
+    amp = 6 if run else 4
     for x, lift in ((20, max(0, s) * amp), (28, max(0, -s) * amp)):
         foot = 60 - round(lift)
         limb(d, [(x, 49 + bob), (x, foot)], PANTS if x < 24 else PANTS_SH, 6)
@@ -520,3 +520,57 @@ icon("star", lambda d: d.polygon([(8, 1), (10, 6), (14, 6), (11, 9), (12, 14), (
 icon("heart", lambda d: (d.ellipse((2, 3, 8, 9), fill=RED), d.ellipse((7, 3, 13, 9), fill=RED), d.polygon([(2, 7), (13, 7), (8, 13), (7, 13)], fill=RED)))
 icon("no", lambda d: (d.ellipse((2, 2, 13, 13), fill=RED), d.ellipse((5, 5, 10, 10), fill=CREAM), d.line((4, 11, 11, 4), fill=RED, width=2)))
 icon("calendar", lambda d: (d.rectangle((2, 3, 13, 13), fill=CREAM), d.rectangle((2, 3, 13, 6), fill=RED), [d.rectangle((x, y, x + 1, y + 1), fill=BROWN) for x in (4, 7, 10) for y in (8, 11)]))
+
+# ---- dalam tenda: kamar 320x180 (tampil dua kali lipat) ----
+def tent_room():
+    img = Image.new("RGBA", (320, 180), (14, 10, 18, 255))
+    d = ImageDraw.Draw(img)
+    frame, frame_hi = (138, 75, 34, 255), (217, 138, 61, 255)
+    d.rectangle((76, 14, 243, 157), fill=frame)
+    d.rectangle((78, 16, 241, 155), fill=frame_hi)
+    d.rectangle((82, 20, 237, 151), fill=OUT)
+    # dinding kain
+    d.rectangle((83, 21, 236, 66), fill=(112, 146, 92, 255))
+    for x in range(83, 237, 22):
+        d.rectangle((x, 21, x + 10, 66), fill=(102, 134, 84, 255))
+        for y in range(24, 64, 6):
+            d.point([(x + 11, y), (x + 11, y + 1)], fill=(160, 190, 128, 255))
+    for x in (83, 159, 234):
+        d.rectangle((x, 21, x + 2, 68), fill=(130, 90, 56, 255))
+    d.rectangle((83, 67, 236, 71), fill=(150, 104, 62, 255))
+    d.line((83, 72, 236, 72), fill=(84, 56, 36, 255))
+    # lantai tanah padat
+    d.rectangle((83, 73, 236, 150), fill=(176, 134, 88, 255))
+    for _ in range(520):
+        x, y = random.randrange(83, 236), random.randrange(73, 150)
+        d.point([(x, y), (x + 1, y)], fill=random.choice([(160, 118, 76, 255), (192, 152, 104, 255)]))
+    # pintu keluar
+    d.rectangle((144, 151, 175, 157), fill=(176, 134, 88, 255))
+    d.rectangle((141, 150, 143, 157), fill=frame)
+    d.rectangle((176, 150, 178, 157), fill=frame)
+    img.save(SPR / "tent_room.png")
+
+tent_room()
+
+def mat(d):
+    d.rounded_rectangle((2, 2, 29, 39), radius=3, fill=(120, 164, 74, 255))
+    for x in range(5, 28, 5):
+        d.line((x, 4, x + 2, 37), fill=(90, 134, 58, 255))
+        d.line((x + 2, 4, x + 3, 37), fill=(152, 190, 96, 255))
+    d.rounded_rectangle((6, 4, 25, 12), radius=3, fill=(232, 208, 150, 255))
+    d.line((8, 8, 23, 8), fill=(200, 170, 112, 255))
+
+small("mat", 32, 42, mat)
+
+def lamp(d):
+    d.arc((4, 1, 15, 12), 180, 360, fill=(150, 160, 184, 255))
+    d.rectangle((6, 6, 13, 8), fill=(70, 130, 110, 255))
+    d.rectangle((5, 9, 14, 17), fill=(255, 226, 130, 255))
+    d.rectangle((9, 11, 10, 15), fill=(255, 250, 220, 255))
+    d.line((5, 9, 5, 17), fill=(150, 160, 184, 255))
+    d.line((14, 9, 14, 17), fill=(150, 160, 184, 255))
+    d.rectangle((4, 18, 15, 22), fill=(70, 130, 110, 255))
+
+small("lamp", 20, 24, lamp)
+
+icon("sleep", lambda d: (d.pieslice((2, 2, 13, 13), 40, 320, fill=SUN), d.ellipse((6, 2, 15, 11), fill=(0, 0, 0, 0))))

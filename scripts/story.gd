@@ -119,3 +119,18 @@ const SEASON_LINES := [
 	[["leo", "Daunnya pada rontok. Musim gugur.", "think"]],
 	[["leo", "Dingin... salju di pulau? Gue harus siap-siap.", "shock"]],
 ]
+
+const JOURNAL_SMALL := [
+	"Nggak ada yang besar. Tapi gue masih di sini, dan gue nggak nyerah.",
+	"Hari ini gue nyoba lagi. Itu udah dihitung.",
+	"Gue jalan keliling pantai dan nggak ngerasa sepanik kemarin.",
+]
+
+## Jurnal malam: satu kemenangan kecil, dibantah isi kepala, dijawab Leo.
+static func journal(day: int, wins: Array) -> Array:
+	var win: String = "Gue berhasil: %s." % ", ".join(wins) if not wins.is_empty() else JOURNAL_SMALL[day % JOURNAL_SMALL.size()]
+	return [
+		["leo", "Jurnal, hari ke-%d. %s" % [day, win], "think"],
+		["mind", "Segitu doang ditulis?", ""],
+		["leo", "Iya. Segitu juga bukti.", "happy"],
+	]

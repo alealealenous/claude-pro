@@ -55,6 +55,14 @@ func set_weather(value: String) -> void:
 		_rain.stop()
 	weather_changed.emit(weather)
 
+## Tidur: loncat ke pagi hari berikutnya.
+func sleep() -> void:
+	var next := day() * DAY_SECONDS
+	if next >= SEASON_SECONDS:
+		restore(season + 1, 0.0)
+	else:
+		elapsed = next
+
 ## Dipanggil main.gd hanya saat permainan berjalan, jadi musim tidak lewat di menu.
 func day() -> int:
 	return int(elapsed / DAY_SECONDS) + 1

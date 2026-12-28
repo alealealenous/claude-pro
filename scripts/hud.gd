@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Badge ikon di layar, plus menu pop-up (Leo, Tas, Mission). Game berhenti selama menu terbuka.
 
 const ICONS := ["wood", "stone", "leaf", "shell", "paper", "worm", "tent", "fire", "food", "letter", "crab", "friend",
-	"bag", "list", "close", "sun", "cloud", "rain", "snow", "spring", "summer", "autumn", "winter", "star", "heart", "no", "calendar"]
+	"bag", "list", "close", "sun", "cloud", "rain", "snow", "spring", "summer", "autumn", "winter", "star", "heart", "no", "calendar", "sleep"]
 const WEATHER_ICON := {"clear": "sun", "cloudy": "cloud", "rain": "rain", "snow": "snow"}
 const SEASON_ICON := ["spring", "summer", "autumn", "winter"]
 const MENU_BUTTON := Rect2(590, 8, 42, 42)
@@ -26,6 +26,7 @@ var _toast_icon := ""
 var _toast_text := ""
 var _toast_time := 0.0
 var _state_before := "play"
+var detail: Array = []  # kartu yang sedang dibuka: [ikon, judul, keterangan, status]
 
 func _ready() -> void:
 	layer = 7
@@ -40,6 +41,7 @@ func toast(icon: String, text: String = "!") -> void:
 	_toast_time = 2.6
 
 func toggle() -> void:
+	detail = []
 	if open:
 		open = false
 		game.state = _state_before
@@ -61,9 +63,14 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if CLOSE.has_point(event.position):
 				toggle()
+				return
+			if not detail.is_empty():
+				detail = []  # ketuk di mana saja untuk kembali
+				return
 			for i in 3:
 				if _tab_rect(i).has_point(event.position):
 					tab = i
+			_open_card(event.position)
 		elif MENU_BUTTON.grow(4).has_point(event.position):
 			get_viewport().set_input_as_handled()
 			toggle()
@@ -79,6 +86,46 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_toast_time -= delta
 	_pad.queue_redraw()
+
+func _slot_rect(i: int) -> Rect2:
+	return Rect2(PANEL.position + Vector2(24 + (i % 7) * 57, 26 + int(i / 7.0) * 74), Vector2(50, 64))
+
+func _mission_rect(i: int) -> Rect2:
+	return Rect2(PANEL.position + Vector2(18 + (i % 2) * 206, 18 + int(i / 2.0) * 47), Vector2(198, 40))
+
+## Buka keterangan barang atau mission yang diketuk.
+func _open_card(pos: Vector2) -> void:
+	if tab == 1:
+		var kinds: Array = game.inventory.keys()
+		for i in kinds.size():
+			var kind: String = kinds[i]
+			if _slot_rect(i).has_point(pos) and game.inventory[kind] > 0:
+				detail = [kind, game.Missions.ITEM_NAME[kind], game.Missions.ITEM_DESC[kind], "Punya: %d" % game.inventory[kind]]
+	elif tab == 2:
+		var ids: Array = game.active + game.done
+		for i in mini(ids.size(), 10):
+			var id: String = ids[i]
+			if not _mission_rect(i).has_point(pos):
+				continue
+			var mission: Dictionary = game.Missions.LIST[id]
+			var status := "Selesai" if id in game.done else ("Opsional" if mission.optional else "Sedang jalan")
+			if not id in game.done and not mission.need.is_empty():
+				var parts: Array[String] = []
+				for kind in mission.need:
+					parts.append("%s %d/%d" % [game.Missions.LABEL[kind], mini(game.inventory[kind], mission.need[kind]), mission.need[kind]])
+				status += "  -  " + ", ".join(parts)
+			detail = [id, mission.title, game.Missions.DESC[id], status]
+
+func _draw_detail() -> void:
+	var rect := PANEL.grow(-18)
+	_box(rect, PAPER_DARK, EDGE, 4, 8)
+	_box(Rect2(rect.position + Vector2(18, 18), Vector2(80, 80)), PAPER, EDGE, 3, 6)
+	_icon(detail[0], rect.position + Vector2(26, 26), 64)
+	_text(detail[1], rect.position + Vector2(114, 46), 22)
+	_text(detail[3], rect.position + Vector2(114, 74), 13, EDGE)
+	_pad.draw_multiline_string(ThemeDB.fallback_font, rect.position + Vector2(20, 130), detail[2],
+		HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 40, 16, -1, INK)
+	_text("Ketuk untuk kembali", Vector2(rect.position.x, rect.end.y - 14), 12, EDGE, rect.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 # ---- menggambar ----
 
@@ -156,7 +203,10 @@ func _draw_popup() -> void:
 	_box(PANEL, PAPER, WOOD, 6, 10)
 	_box(CLOSE, PAPER)
 	_icon("close", CLOSE.position + Vector2(5, 5), 28)
-	[_draw_leo, _draw_bag, _draw_missions][tab].call()
+	if detail.is_empty():
+		[_draw_leo, _draw_bag, _draw_missions][tab].call()
+	else:
+		_draw_detail()
 
 func _draw_leo() -> void:
 	var o := PANEL.position
@@ -204,7 +254,7 @@ func _draw_clock(center: Vector2, minutes: int) -> void:
 func _draw_bag() -> void:
 	var kinds: Array = game.inventory.keys()
 	for i in 21:
-		var rect := Rect2(PANEL.position + Vector2(24 + (i % 7) * 57, 26 + int(i / 7.0) * 74), Vector2(50, 64))
+		var rect := _slot_rect(i)
 		_box(rect, PAPER_DARK, EDGE, 2, 6)
 		if i < kinds.size() and game.inventory[kinds[i]] > 0:
 			_icon(kinds[i], rect.position + Vector2(9, 8))
@@ -214,7 +264,7 @@ func _draw_missions() -> void:
 	var ids: Array = game.active + game.done
 	for i in mini(ids.size(), 10):
 		var id: String = ids[i]
-		var rect := Rect2(PANEL.position + Vector2(18 + (i % 2) * 206, 18 + int(i / 2.0) * 47), Vector2(198, 40))
+		var rect := _mission_rect(i)
 		var finished: bool = id in game.done
 		_box(rect, Color("bfe08a") if finished else PAPER_DARK, EDGE, 2, 6)
 		_icon(id, rect.position + Vector2(6, 4))
