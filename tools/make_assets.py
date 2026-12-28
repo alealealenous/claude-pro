@@ -413,4 +413,13 @@ for i in range(n):
     swell = 0.35 + 0.65 * math.sin(math.pi * (i / n)) ** 2
     sea_s.append(low * swell * min(1, i / 2000, (n - i) / 2000) * 1.6)
 save("waves", sea_s)
+
+# debur ombak: gemuruh yang memuncak lalu mendesis surut
+n, low, crash = int(RATE * 2.2), 0.0, []
+for i in range(n):
+    t = i / n
+    low += (0.1 + 0.35 * t) * (random.uniform(-1, 1) - low)
+    env = (t / 0.12) if t < 0.12 else (1 - (t - 0.12) / 0.88) ** 2
+    crash.append(low * env * 1.5)
+save("crash", crash)
 print("aset selesai")

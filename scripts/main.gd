@@ -6,6 +6,7 @@ const Missions := preload("res://scripts/missions.gd")
 const Dialog := preload("res://scripts/dialog.gd")
 const Touch := preload("res://scripts/touch.gd")
 const Wildlife := preload("res://scripts/wildlife.gd")
+const Surf := preload("res://scripts/surf.gd")
 
 const MAP := Vector2i(72, 46)  # dalam tile 16px
 const JUNGLE_ROWS := 11
@@ -19,8 +20,8 @@ const RUN_STRIDE := 42.0
 const COLS := 13           # per baris sprite: 1 diam, 6 jalan, 6 lari
 const RESPAWN := 35.0
 const START := Vector2(540, 560)
-const TENT_POS := Vector2(576, 420)
-const FIRE_POS := Vector2(640, 444)
+const TENT_POS := Vector2(576, 258)  # di rumput, aman dari ombak
+const FIRE_POS := Vector2(644, 276)
 const CRAB_POS := Vector2(760, 530)
 
 var inventory := {"wood": 0, "stone": 0, "leaf": 0, "shell": 0, "paper": 0}
@@ -59,12 +60,16 @@ var hint := Label.new()
 var toast := Label.new()
 var sfx := AudioStreamPlayer.new()
 var steps := AudioStreamPlayer.new()
-var ambient := AudioStreamPlayer.new()
+var surf := Surf.new()
 
 func _ready() -> void:
 	seed(12)
 	world.y_sort_enabled = true
 	_build_ground()
+	surf.leo = leo
+	surf.shore_y = SHORE_Y
+	surf.map_w = MAP.x * 16
+	add_child(surf)
 	add_child(world)
 	_build_props()
 	_build_leo()
@@ -72,7 +77,6 @@ func _ready() -> void:
 	add_child(sfx)
 	steps.volume_db = -4
 	add_child(steps)
-	_start_ambient()
 	wildlife.world = world
 	wildlife.leo = leo
 	wildlife.shore_y = SHORE_Y
@@ -123,7 +127,7 @@ func _build_props() -> void:
 			_prop("palm" if i % 3 == 0 else "bush", p)
 	for i in 26:
 		var p := Vector2(30 + i * 43 + randf_range(-12, 12), randf_range(230, 285))
-		if absf(p.x - 576) > 60:
+		if absf(p.x - 600) > 110:
 			_prop("palm", p)
 			_solids.append(p)
 	for i in 320:
@@ -132,7 +136,8 @@ func _build_props() -> void:
 		var deco: String = ["tuft", "tuft", "flower", "bush"][i % 4] if on_grass else ["tuft", "starfish", "shell_deco", "tuft"][i % 4]
 		if deco == "shell_deco" or (deco == "bush" and i % 3 != 0):
 			continue
-		_prop(deco, p)
+		if p.distance_to(TENT_POS) > 55 and p.distance_to(FIRE_POS) > 30:
+			_prop(deco, p)
 	_prop("wreck", Vector2(480, 596))
 	_solids.append(Vector2(480, 594))
 	for p in [Vector2(540, 520), Vector2(420, 470), Vector2(720, 450), Vector2(300, 380), Vector2(860, 560)]:
@@ -246,14 +251,6 @@ func _build_ui() -> void:
 	toast.modulate.a = 0.0
 	add_child(dialog)
 	add_child(touch)
-
-func _start_ambient() -> void:
-	var waves: AudioStreamWAV = load("res://assets/sounds/waves.wav")
-	ambient.stream = waves
-	ambient.volume_db = -10
-	ambient.finished.connect(ambient.play)
-	add_child(ambient)
-	ambient.play()
 
 func _sound(name: String) -> void:
 	sfx.stream = load("res://assets/sounds/%s.wav" % name)
