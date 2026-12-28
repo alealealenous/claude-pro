@@ -12,6 +12,7 @@ const ROOM := preload("res://assets/sprites/tent_room.png")
 const MAT := preload("res://assets/sprites/mat.png")
 const LAMP := preload("res://assets/sprites/lamp.png")
 
+const Screen := preload("res://scripts/screen.gd")
 var game: Node
 var open := false
 
@@ -52,6 +53,7 @@ func leave() -> void:
 	left.emit()
 
 func _draw_room() -> void:
+	_room.draw_rect(Screen.full(self), Color("0e0a12"))
 	_room.draw_texture_rect(ROOM, Rect2(0, 0, 640, 360), false)
 	_room.draw_texture_rect(MAT, Rect2(178, 148, 64, 84), false)
 	var lamp := Vector2(424, 148)
@@ -65,6 +67,7 @@ func _draw_room() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if open:
+		offset = Screen.pad(self)
 		_room.queue_redraw()
 	if not open or game.state != "inside":
 		return

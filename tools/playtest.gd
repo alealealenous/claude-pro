@@ -19,7 +19,10 @@ func _settle() -> void:
 	for i in 2000:
 		if game.state == "play" and not game.dialog.active:
 			return
-		if game.dialog.active:
+		if game.dialog.choosing:
+			game.dialog.pick(0)
+			await process_frame
+		elif game.dialog.active:
 			game.dialog.advance()
 			await process_frame
 		else:
@@ -87,11 +90,11 @@ func _run() -> void:
 	await _wait(0.6)
 	_check(game.leo.position.y > 520, "lompat gagal, posisi %s" % game.leo.position)
 	# tahan B = lari, analog tetap
-	_touch(0, game.touch.BUTTONS["b"], true)
-	_touch(1, game.touch.STICK_POS + Vector2(44, 0), true)
+	_touch(0, game.touch.buttons["b"], true)
+	_touch(1, game.touch.stick_pos + Vector2(44, 0), true)
 	_check(game.touch.b_held and game.touch.direction.x > 0.9, "tombol B / analog tidak terbaca")
-	_touch(0, game.touch.BUTTONS["b"], false)
-	_touch(1, game.touch.STICK_POS, false)
+	_touch(0, game.touch.buttons["b"], false)
+	_touch(1, game.touch.stick_pos, false)
 	# gerbang utara
 	game.leo.position = Vector2(576, 205)
 	game._check_triggers(Vector2.UP)
@@ -148,18 +151,30 @@ func _run() -> void:
 	await _shot("kamar")
 	var day_before: int = game.sky.day()
 	game._on_action()
-	for i in 200:
+	var confidence_before: int = game.confidence
+	var seen_choice := false
+	for i in 600:
 		if game.state == "inside" and not game.dialog.active:
 			break
 		await _wait(0.1)
-		if game.dialog.active:
+		if game.night.waiting:
+			await _wait(1.0)
+			await _shot("rekap")
+			game.night.ok()
+		elif game.dialog.choosing:
+			seen_choice = true
+			await _shot("pilihan")
+			await _wait(1.0)
+			game.dialog.pick(0)
+		elif game.dialog.active:
 			game.dialog.advance()
+	_check(seen_choice and game.confidence >= confidence_before, "pilihan jawaban tidak muncul")
 	_check(game.sky.day() == day_before + 1 and game.state == "inside", "tidur tidak mengganti hari")
 	game.interior._leo.position = game.interior.DOOR
 	game._on_action()
 	_check(game.state == "play" and not game.interior.open, "tidak bisa keluar tenda")
 	# menu pop-up: buka lewat sentuhan, game berhenti, tiga tab, tutup
-	_touch_hud(game.hud.MENU_BUTTON.get_center())
+	_touch_hud(game.hud.menu_button.get_center())
 	_check(game.hud.open and game.state == "paused" and not game.touch.visible, "menu tidak terbuka")
 	for i in 3:
 		_touch_hud(game.hud._tab_rect(i).get_center())

@@ -6,7 +6,9 @@ RPG cerita pixel art (Godot 4.4, target web). Freeplay dengan mission: Leo terda
 
 Menambah mission: `scripts/missions.gd` (data), `scripts/story.gd` (teks), pemicunya di `scripts/main.gd`.
 
-Kontrol: panah untuk jalan, A untuk ambil, S untuk lari atau lompat, E atau Esc untuk menu (cuaca, jam, percaya diri, tas, mission; ketuk kartu untuk keterangan). A di depan tenda untuk masuk, A di tikar untuk tidur. Progres tersimpan otomatis di browser. Di HP: analog di kiri, tombol A untuk ambil, B untuk lari (tahan) atau lompat (kalau ada rintangan di depan).
+Kontrol: panah untuk jalan, A untuk ambil, S untuk lari atau lompat, E atau Esc untuk menu (cuaca, jam, percaya diri, tas, mission; ketuk kartu untuk keterangan). A di depan tenda untuk masuk, A di tikar untuk tidur.
+
+Di HP, ketukan pertama membuat layar penuh dan mengunci landscape (tidak didukung iPhone, jadi muncul ajakan memutar HP). Progres tersimpan otomatis di browser. Di HP: analog di kiri, tombol A untuk ambil, B untuk lari (tahan) atau lompat (kalau ada rintangan di depan).
 
 - Teks cerita: `scripts/story.gd`
 - Sprite dan suara: `python3 tools/make_assets.py`

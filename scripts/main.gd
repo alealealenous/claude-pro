@@ -12,6 +12,9 @@ const Save := preload("res://scripts/save.gd")
 const Season := preload("res://scripts/season.gd")
 const Animals := preload("res://scripts/animals.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Music := preload("res://scripts/music.gd")
+const Night := preload("res://scripts/night.gd")
+const Screen := preload("res://scripts/screen.gd")
 const Interior := preload("res://scripts/interior.gd")
 const AUTOSAVE := 4.0
 
@@ -63,6 +66,9 @@ var touch := Touch.new()
 var wildlife := Wildlife.new()
 var shade := ColorRect.new()
 var hud := Hud.new()
+var music := Music.new()
+var night := Night.new()
+var stats := {"items": 0, "digs": 0, "feeds": 0, "confidence_start": 5}
 var interior := Interior.new()
 var sfx := AudioStreamPlayer.new()
 var steps := AudioStreamPlayer.new()
@@ -90,6 +96,8 @@ func _ready() -> void:
 	_build_leo()
 	_build_ui()
 	add_child(sfx)
+	add_child(music)
+	dialog.picked.connect(_boost)
 	steps.volume_db = -4
 	add_child(steps)
 	wildlife.world = world
@@ -120,6 +128,7 @@ func _ready() -> void:
 	hud.visible = false
 	touch.visible = false
 	menu.show_menu(Save.exists())
+	music.base("day")
 
 func _on_menu(choice: String) -> void:
 	hud.visible = true
@@ -150,7 +159,7 @@ func _apply_season() -> void:
 func save_game() -> void:
 	if not ("tent" in active or "tent" in done):
 		return  # intro belum selesai
-	Save.write({"inventory": inventory, "confidence": confidence, "active": active, "done": done, "today": today,
+	Save.write({"inventory": inventory, "confidence": confidence, "active": active, "done": done, "today": today, "stats": stats, "year": sky.year,
 		"x": leo.position.x, "y": leo.position.y, "gate": _gate_count,
 		"season": sky.season, "season_time": sky.elapsed, "day_len": sky.DAY_SECONDS, "animals": animals.save_data()})
 
@@ -162,6 +171,9 @@ func _load_game() -> void:
 	active.assign(data.get("active", []))
 	done.assign(data.get("done", []))
 	today.assign(data.get("today", []))
+	for key in stats:
+		stats[key] = int(data.get("stats", {}).get(key, confidence if key == "confidence_start" else 0))
+	sky.year = int(data.get("year", 1))
 	_gate_count = int(data.get("gate", 0))
 	_stand()
 	sky.restore(int(data.get("season", 0)), float(data.get("season_time", 0.0)) * sky.DAY_SECONDS / float(data.get("day_len", 60.0)))
@@ -323,15 +335,18 @@ func _build_ui() -> void:
 	var night_layer := CanvasLayer.new()
 	night_layer.layer = 1
 	shade.color = Color(0.04, 0.05, 0.16, 0.0)
-	shade.size = Vector2(640, 360)
+	shade.size = Screen.size(self)
+	get_viewport().size_changed.connect(func() -> void: shade.size = Screen.size(self))
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	night_layer.add_child(shade)
 	add_child(night_layer)
 	interior.game = self
 	add_child(interior)
 	interior.left.connect(func() -> void:
+		music.base("day")
 		state = "play"
 		hud.hint = [])
+	add_child(night)
 	add_child(dialog)
 	add_child(touch)
 	hud.game = self
@@ -360,15 +375,18 @@ func _say(lines: Array) -> void:
 func _on_line(who: String, mood: String) -> void:
 	if who == "leo":
 		_show_emote(mood)
+		music.mood("happy" if mood == "happy" else "")
 	else:
 		emote.visible = false
+		music.mood("tense")
 
 func _on_dialog_finished() -> void:
+	music.mood("")
 	emote.visible = false
 	hud.visible = true
 
 func _boost(amount: int) -> void:
-	confidence = mini(confidence + amount, 100)
+	confidence = clampi(confidence + amount, 0, 100)
 
 func start_mission(id: String) -> void:
 	if id in active or id in done:
@@ -485,28 +503,48 @@ func _enter_tent() -> void:
 	hud.hint = []
 	_sound("step2")
 	interior.enter()
+	music.base("cozy")
 
-## Tidur di tikar: hari berganti, lalu Leo menulis jurnal.
+## Tidur di tikar: rekap malam, jurnal dan debat, baru pagi.
 func _sleep() -> void:
 	state = "scene"
 	hud.hint = []
 	var day: int = sky.day()
+	var title := "Hari %d, %s, Tahun %d" % [day, sky.NAMES[sky.season], sky.year]
 	var dark := ColorRect.new()
 	dark.color = Color(0, 0, 0, 0)
-	dark.size = Vector2(640, 360)
-	var layer := CanvasLayer.new()
-	layer.layer = 4
-	layer.add_child(dark)
-	add_child(layer)
-	await create_tween().tween_property(dark, "color:a", 1.0, 0.9).finished
-	_sound("mission")
-	sky.sleep()
-	await get_tree().create_timer(0.7).timeout
-	await create_tween().tween_property(dark, "color:a", 0.0, 0.9).finished
-	layer.queue_free()
+	dark.size = Screen.size(self)
+	var fade := CanvasLayer.new()
+	fade.layer = 9
+	fade.add_child(dark)
+	add_child(fade)
+	music.base("night")
+	await create_tween().tween_property(dark, "color:a", 1.0, 0.8).finished
+	touch.release()
+	touch.controls = false
+	hud.visible = false
+	night.show_summary(title, [
+		["bag", "Bahan", str(stats["items"])],
+		["worm", "Gali", str(stats["digs"])],
+		["heart", "Kasih makan", str(stats["feeds"])],
+		["star", "Mission kelar", str(today.size())],
+		["friend", "Percaya diri", "%+d" % (confidence - int(stats["confidence_start"]))],
+	])
+	await create_tween().tween_property(dark, "color:a", 0.0, 0.8).finished
+	await night.closed
 	await _say(Story.journal(day, today.map(func(id: String) -> String: return Missions.LIST[id].title)))
+	hud.visible = false
+	await create_tween().tween_property(dark, "color:a", 1.0, 0.8).finished
+	night.finish()
+	sky.sleep()
 	today.clear()
+	stats = {"items": 0, "digs": 0, "feeds": 0, "confidence_start": confidence}
+	touch.controls = true
+	hud.visible = true
+	music.base("cozy")
 	state = "inside"
+	await create_tween().tween_property(dark, "color:a", 0.0, 0.8).finished
+	fade.queue_free()
 	hud.toast("calendar", str(sky.day()))
 	save_game()
 
@@ -514,6 +552,7 @@ func _pick(item: Sprite2D) -> void:
 	var kind: String = item.get_meta("kind")
 	var spot := item.position
 	inventory[kind] += 1
+	stats["items"] += 1
 	_items.erase(item)
 	item.queue_free()
 	_sound("pickup")
@@ -554,10 +593,12 @@ func _feed(animal: Dictionary) -> void:
 			await _say(Story.FIRST_REFUSE)
 			state = "play"
 		"eat":
+			stats["feeds"] += 1
 			inventory.worm -= 1
 			_sound("cluck")
 			_float_icon("heart", "%d/%d" % [animal.trust, animals.TRUST_NEEDED], at)
 		"tame":
+			stats["feeds"] += 1
 			inventory.worm -= 1
 			_sound("cluck")
 			_show_emote("heart")
@@ -571,6 +612,7 @@ func _dig(worm: Sprite2D) -> void:
 	worm.visible = false
 	get_tree().create_timer(RESPAWN).timeout.connect(func() -> void: worm.visible = true)
 	inventory.worm += 1
+	stats["digs"] += 1
 	_float_icon("worm", "+1", worm.position + Vector2(0, -12))
 	if "letter" in done:
 		_sound("pickup")
@@ -609,7 +651,6 @@ func _complete(id: String) -> void:
 	match id:
 		"tent":
 			await _say(Story.BUILT)
-			await _night()
 			start_mission("fire")
 			await _say(Story.FIRE_START)
 		"fire":
@@ -626,17 +667,6 @@ func _complete(id: String) -> void:
 		"friend":
 			await _say(Story.FRIEND_DONE)
 	state = "play"
-
-## Malam berlalu, lalu pagi.
-func _night() -> void:
-	state = "scene"
-	leo.frame = 0
-	create_tween().tween_property(shade, "color:a", 0.6, 1.5)
-	await get_tree().create_timer(1.5).timeout
-	await _say(Story.NIGHT)
-	state = "scene"
-	create_tween().tween_property(shade, "color:a", 0.0, 1.5)
-	await get_tree().create_timer(1.5).timeout
 
 ## Kejadian yang memicu cerita saat Leo mendekati sesuatu.
 func _check_triggers(dir: Vector2) -> void:

@@ -574,3 +574,51 @@ def lamp(d):
 small("lamp", 20, 24, lamp)
 
 icon("sleep", lambda d: (d.pieslice((2, 2, 13, 13), 40, 320, fill=SUN), d.ellipse((6, 2, 15, 11), fill=(0, 0, 0, 0))))
+
+# ---- musik per momen ----
+def note(freq, dur, vol, shape=(1.0, 0.25, 0.08), decay=2.5):
+    out, n = [], int(dur * RATE)
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, t / 0.02) * math.exp(-decay * t) * min(1.0, (dur - t) / 0.05)
+        out.append(env * vol * sum(a * math.sin(2 * math.pi * freq * (k + 1) * t) for k, a in enumerate(shape)))
+    return out
+
+def hz(semi):
+    return 220.0 * 2 ** (semi / 12.0)
+
+def song(name, beat, chords, melody, lead_vol=0.3, pad_vol=0.12, decay=2.2, pulse=False):
+    """chords: satu akor per 4 ketuk. melody: (ketuk_mulai, nada, panjang_ketuk)."""
+    total = int(len(chords) * 4 * beat * RATE)
+    mix = [0.0] * total
+
+    def put(at, samples):
+        start = int(at * RATE)
+        for i, s in enumerate(samples):
+            mix[(start + i) % total] += s
+
+    for c, chord in enumerate(chords):
+        for semi in chord:
+            put(c * 4 * beat, note(hz(semi - 12), 4 * beat, pad_vol, (1.0, 0.15), 0.5))
+        for k in range(8 if pulse else 4):
+            step = beat / 2 if pulse else beat
+            put(c * 4 * beat + k * step, note(hz(chord[0] - 24 if pulse else chord[k % len(chord)]), step, pad_vol * (1.4 if pulse else 0.8), decay=7))
+    for at, semi, length in melody:
+        put(at * beat, note(hz(semi), length * beat + 0.2, lead_vol, decay=decay))
+    save(name, mix)
+
+# siang: cerah dan santai
+song("music_day", 0.5, [(3, 7, 10), (10, 14, 17), (12, 15, 19), (8, 12, 15)],
+     [(0, 19, 1), (1, 22, 1), (2, 24, 2), (4, 22, 1.5), (5.5, 17, 0.5), (6, 19, 2), (8, 24, 1), (9, 22, 1), (10, 19, 2), (12, 15, 1), (13, 17, 1), (14, 19, 2)])
+# malam: pelan dan sunyi
+song("music_night", 0.8, [(0, 3, 7), (-4, 0, 3), (3, 7, 10), (-2, 2, 5)],
+     [(0, 19, 3), (4, 15, 3), (8, 22, 2), (10, 19, 2), (12, 17, 4)], lead_vol=0.24, decay=1.2)
+# tegang: suara di kepala
+song("music_tense", 0.34, [(0, 3, 6), (1, 4, 7), (0, 3, 6), (-1, 2, 5)],
+     [(3, 18, 1), (7, 19, 1), (11, 18, 1), (13, 15, 1), (15, 14, 1)], lead_vol=0.16, pad_vol=0.14, pulse=True)
+# di dalam tenda: hangat
+song("music_cozy", 0.65, [(3, 7, 10), (-4, 0, 3), (-2, 2, 5), (3, 7, 10)],
+     [(1, 15, 1), (2, 19, 2), (5, 17, 1), (6, 15, 2), (9, 14, 1), (10, 17, 2), (13, 19, 3)], lead_vol=0.24)
+# menang: semangat
+song("music_happy", 0.36, [(3, 7, 10), (8, 12, 15), (10, 14, 17), (3, 7, 10)],
+     [(0, 15, 1), (1, 19, 1), (2, 22, 2), (4, 24, 1), (5, 22, 1), (6, 20, 2), (8, 22, 1), (9, 26, 1), (10, 29, 2), (12, 27, 4)], decay=3)

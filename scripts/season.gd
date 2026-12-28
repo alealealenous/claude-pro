@@ -19,7 +19,9 @@ const ODDS := [
 ]
 const TINT := [Color(1, 1, 1), Color(1.06, 1.02, 0.92), Color(1.02, 0.9, 0.8), Color(0.88, 0.93, 1.05)]
 
+const Screen := preload("res://scripts/screen.gd")
 var season := 0
+var year := 1
 var weather := "clear"
 var elapsed := 0.0  # detik sejak musim ini mulai
 
@@ -39,7 +41,7 @@ func _ready() -> void:
 	add_child(_rain)
 	var rng := RandomNumberGenerator.new()
 	for i in 130:
-		_drops.append(Vector3(rng.randf() * 680.0, rng.randf() * 380.0, rng.randf_range(0.7, 1.3)))
+		_drops.append(Vector3(rng.randf() * 1000.0, rng.randf() * 380.0, rng.randf_range(0.7, 1.3)))
 
 func restore(new_season: int, new_elapsed: float) -> void:
 	season = posmod(new_season, 4)
@@ -59,6 +61,8 @@ func set_weather(value: String) -> void:
 func sleep() -> void:
 	var next := day() * DAY_SECONDS
 	if next >= SEASON_SECONDS:
+		if season == 3:
+			year += 1
 		restore(season + 1, 0.0)
 	else:
 		elapsed = next
@@ -73,6 +77,8 @@ func advance(delta: float) -> void:
 	if elapsed < SEASON_SECONDS and day() != before:
 		day_changed.emit(day())
 	if elapsed >= SEASON_SECONDS:
+		if season == 3:
+			year += 1
 		restore(season + 1, 0.0)
 		_weather_left = 20.0
 	_weather_left -= delta
@@ -88,23 +94,24 @@ func _process(delta: float) -> void:
 	_pad.queue_redraw()
 
 func _draw_sky() -> void:
+	var view := Screen.size(_pad.get_parent())
 	if weather != "clear":
-		_pad.draw_rect(Rect2(0, 0, 640, 360), Color(0.2, 0.25, 0.4, 0.22 if weather == "rain" else 0.12))
+		_pad.draw_rect(Rect2(Vector2.ZERO, view), Color(0.2, 0.25, 0.4, 0.22 if weather == "rain" else 0.12))
 	var count := _drops.size()
 	for i in count:
 		var d := _drops[i]
 		if weather == "rain":
-			var x := fposmod(d.x - _time * 90.0, 680.0) - 20.0
-			var y := fposmod(d.y + _time * 420.0 * d.z, 380.0) - 10.0
+			var x := fposmod(d.x - _time * 90.0, (view.x + 40.0)) - 20.0
+			var y := fposmod(d.y + _time * 420.0 * d.z, (view.y + 20.0)) - 10.0
 			_pad.draw_line(Vector2(x, y), Vector2(x - 3, y + 11), Color(0.75, 0.86, 1.0, 0.6), 1.0)
 		elif weather == "snow":
-			var x := fposmod(d.x + sin(_time + i) * 14.0, 660.0) - 10.0
-			var y := fposmod(d.y + _time * 34.0 * d.z, 380.0) - 10.0
+			var x := fposmod(d.x + sin(_time + i) * 14.0, (view.x + 20.0)) - 10.0
+			var y := fposmod(d.y + _time * 34.0 * d.z, (view.y + 20.0)) - 10.0
 			_pad.draw_circle(Vector2(x, y), 1.2 + (i % 3) * 0.6, Color(1, 1, 1, 0.85))
 		elif i < 26 and season in [0, 2]:
 			# kelopak bunga di musim semi, daun kering di musim gugur
-			var x := fposmod(d.x + _time * 22.0 * d.z + sin(_time * 2.0 + i) * 10.0, 660.0) - 10.0
-			var y := fposmod(d.y + _time * 26.0 * d.z, 380.0) - 10.0
+			var x := fposmod(d.x + _time * 22.0 * d.z + sin(_time * 2.0 + i) * 10.0, (view.x + 20.0)) - 10.0
+			var y := fposmod(d.y + _time * 26.0 * d.z, (view.y + 20.0)) - 10.0
 			var color := Color(1.0, 0.75, 0.82, 0.9)
 			if season == 2:
 				color = [Color("d9822b"), Color("b5532a"), Color("e0b23c")][i % 3]

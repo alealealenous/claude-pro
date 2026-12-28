@@ -5,10 +5,10 @@ const ICONS := ["wood", "stone", "leaf", "shell", "paper", "worm", "tent", "fire
 	"bag", "list", "close", "sun", "cloud", "rain", "snow", "spring", "summer", "autumn", "winter", "star", "heart", "no", "calendar", "sleep"]
 const WEATHER_ICON := {"clear": "sun", "cloudy": "cloud", "rain": "rain", "snow": "snow"}
 const SEASON_ICON := ["spring", "summer", "autumn", "winter"]
-const MENU_BUTTON := Rect2(590, 8, 42, 42)
 const PANEL := Rect2(100, 62, 440, 262)
 const CLOSE := Rect2(502, 22, 38, 38)
 
+const Screen := preload("res://scripts/screen.gd")
 const EDGE := Color("8a4b22")
 const WOOD := Color("d98a3d")
 const PAPER := Color("ffd796")
@@ -16,6 +16,7 @@ const PAPER_DARK := Color("eeb872")
 const INK := Color("4a2a18")
 
 var game: Node
+var menu_button := Rect2(590, 8, 42, 42)
 var open := false
 var tab := 0
 var hint: Array = []  # [tombol, ikon]
@@ -61,17 +62,17 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed:
 		if open:
 			get_viewport().set_input_as_handled()
-			if CLOSE.has_point(event.position):
+			if CLOSE.has_point(event.position - Screen.pad(self)):
 				toggle()
 				return
 			if not detail.is_empty():
 				detail = []  # ketuk di mana saja untuk kembali
 				return
 			for i in 3:
-				if _tab_rect(i).has_point(event.position):
+				if _tab_rect(i).has_point(event.position - Screen.pad(self)):
 					tab = i
-			_open_card(event.position)
-		elif MENU_BUTTON.grow(4).has_point(event.position):
+			_open_card(event.position - Screen.pad(self))
+		elif menu_button.grow(4).has_point(event.position):
 			get_viewport().set_input_as_handled()
 			toggle()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -84,6 +85,7 @@ func _input(event: InputEvent) -> void:
 				tab = posmod(tab + (1 if event.keycode == KEY_RIGHT else -1), 3)
 
 func _process(delta: float) -> void:
+	menu_button.position.x = Screen.size(self).x - 50.0
 	_toast_time -= delta
 	_pad.queue_redraw()
 
@@ -155,17 +157,18 @@ func _draw_hud() -> void:
 		_draw_popup()
 		return
 	_draw_badges()
-	_box(MENU_BUTTON, PAPER)
-	_icon("bag", MENU_BUTTON.position + Vector2(5, 5))
+	_box(menu_button, PAPER)
+	_icon("bag", menu_button.position + Vector2(5, 5))
 	if not hint.is_empty():
-		var rect := Rect2(272, 314, 96, 40)
+		var view := Screen.size(self)
+		var rect := Rect2(view.x / 2.0 - 48, view.y - 46, 96, 40)
 		_box(rect, PAPER)
 		_pad.draw_circle(rect.position + Vector2(24, 20), 13, INK)
 		_text(hint[0], rect.position + Vector2(11, 27), 18, PAPER, 26, HORIZONTAL_ALIGNMENT_CENTER)
 		_icon(hint[1], rect.position + Vector2(52, 4))
 	if _toast_time > 0.0:
 		var width := 62.0 + _text_width(_toast_text, 20)
-		var rect := Rect2(320 - width / 2.0, 62, width, 44)
+		var rect := Rect2(Screen.size(self).x / 2.0 - width / 2.0, 62, width, 44)
 		_box(rect, PAPER, WOOD, 4)
 		_icon(_toast_icon, rect.position + Vector2(10, 6))
 		_text(_toast_text, rect.position + Vector2(48, 30), 20)
@@ -193,7 +196,8 @@ func _draw_badges() -> void:
 		y += 42.0
 
 func _draw_popup() -> void:
-	_pad.draw_rect(Rect2(0, 0, 640, 360), Color(0.04, 0.03, 0.1, 0.62))
+	_pad.draw_rect(Rect2(Vector2.ZERO, Screen.size(self)), Color(0.04, 0.03, 0.1, 0.62))
+	_pad.draw_set_transform(Screen.pad(self))
 	for i in 3:
 		var rect := _tab_rect(i)
 		if i == tab:

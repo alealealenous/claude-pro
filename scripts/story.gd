@@ -1,136 +1,141 @@
 extends RefCounted
-## Semua teks cerita. Format baris: [siapa, teks, ekspresi]
-## siapa: "leo" atau "mind" (isi kepalanya). ekspresi: "", "sad", "happy", "shock", "think".
+## Semua teks cerita. Baris: [siapa, teks, ekspresi]; siapa "leo" atau "mind".
+## Pilihan: ["choice", [{"text": "...", "confidence": 5, "then": [baris]}]].
 
 const INTRO := [
-	["leo", "...uhuk! Asin... ini... pasir?", "shock"],
-	["leo", "Kapalnya... hancur. Gue di mana?", "think"],
-	["mind", "Liat kan. Kabur dari kota aja lo gagal.", ""],
-	["leo", "...", "sad"],
-	["mind", "Mereka bener. Lo nggak bisa apa-apa, Leo.", ""],
-	["leo", "Mungkin. Tapi bentar lagi malem. Gue butuh tempat tidur.", "think"],
-	["mind", "Emang lo bisa bikin?", ""],
-	["leo", "Nggak tau. Coba dulu. Kumpulin kayu, batu, sama daun.", ""],
+	["leo", "Uhuk! Uhuk... asin banget. Eh... ini pasir?", "shock"],
+	["leo", "Kapal gue mana? Hancur?! Aduh... gue di mana, sih?", "shock"],
+	["mind", "Nah, kan. Kabur dari kota aja gagal. Hebat banget lo.", ""],
+	["choice", [
+		{"text": "Berisik. Gue masih hidup, itu dulu.", "confidence": 3, "then": [["mind", "Hidup. Buat apa coba?", ""]]},
+		{"text": "...Iya sih. Gue emang payah.", "confidence": 0, "then": [["mind", "Akhirnya jujur juga.", ""]]},
+	]],
+	["leo", "Ah, udahlah. Bentar lagi gelap, gue butuh tempat tidur.", "think"],
+	["mind", "Emang bisa? Lo? Bikin tenda?", ""],
+	["leo", "Nggak tau! ...Tapi ya dicoba dulu, lah.", ""],
 ]
 
-const FIRST_PICK := {
-	"wood": [["mind", "Ranting doang. Bangga?", ""], ["leo", "Ini... awalnya.", "think"]],
-	"stone": [["leo", "Berat juga. Bisa buat nahan tenda.", ""], ["mind", "Palingan juga roboh.", ""]],
-	"leaf": [["leo", "Daunnya lebar. Cocok buat atap!", "happy"]],
-}
-
-const ALL_GATHERED := [
-	["leo", "Bahannya cukup. Gue... beneran ngumpulin semuanya.", "happy"],
-	["mind", "Ngumpulin doang gampang.", ""],
-	["leo", "Ya udah. Sekarang gue bangun di tanah yang ditandain itu.", ""],
-]
-
-const NOT_ENOUGH := [["leo", "Bahannya belum cukup.", "think"]]
+const NOT_ENOUGH := [["leo", "Hmm... bahannya belum cukup nih.", "think"]]
 
 const BUILT := [
-	["leo", "JADI! Tendanya berdiri!", "happy"],
+	["leo", "WOY! Berdiri! Tendanya berdiri, dong!", "happy"],
 	["mind", "...", ""],
-	["leo", "Kenapa diem?", "think"],
-	["mind", "...Miring dikit.", ""],
-	["leo", "Miring, tapi berdiri. Gue yang bikin.", "happy"],
-]
-
-const NIGHT := [
-	["leo", "Di kota, nggak pernah ada yang bilang gue bisa.", "sad"],
-	["leo", "Termasuk gue sendiri.", "sad"],
-	["mind", "Besok lo bakal gagal.", ""],
-	["leo", "Bisa jadi. Tapi malem ini gue tidur di tempat buatan sendiri.", ""],
-	["leo", "Besok... kita coba cari makan.", "happy"],
+	["leo", "Lho, kok diem? Kaget, ya?", "think"],
+	["mind", "...Miring, tuh.", ""],
+	["leo", "Ya miring dikit. Tapi ini gue yang bikin. Gue!", "happy"],
 ]
 
 const FIRE_START := [
-	["leo", "Pagi. Badan gue kaku semua. Semalem dingin banget.", "sad"],
-	["mind", "Tenda doang nggak cukup. Kan udah dibilang.", ""],
-	["leo", "Makanya sekarang bikin api. Kayu sama batu.", "think"],
+	["leo", "Eh, tapi kalau malem pasti dingin banget di sini...", "think"],
+	["mind", "Tenda doang mana cukup. Mikir, dong.", ""],
+	["leo", "Iya, iya. Bikin api. Kayu sama batu, gampang... kayaknya.", ""],
 ]
 
 const FIRE_DONE := [
-	["leo", "NYALA! Gue bikin api!", "happy"],
-	["mind", "Kebetulan.", ""],
-	["leo", "Tiga kali gagal, keempat nyala. Itu bukan kebetulan.", "happy"],
+	["leo", "NYALA! Nyala, nyala, nyala!", "happy"],
+	["mind", "Halah. Kebetulan itu.", ""],
+	["leo", "Gagal tiga kali, yang keempat nyala. Kebetulan dari mana?", "happy"],
 ]
 
 const FOOD_START := [
-	["leo", "Perut gue bunyi. Di pinggir air ada kerang.", "think"],
-	["mind", "Di kota lo tinggal pesen. Di sini? Mati kelaparan.", ""],
-	["leo", "Gue cari sendiri. Terus dibakar di api.", ""],
+	["leo", "Aduh... perut gue konser. Di pinggir air ada kerang, tuh.", "think"],
+	["mind", "Di kota tinggal pencet, dateng. Di sini? Kelaperan lo.", ""],
+	["leo", "Ya gue cari sendiri. Terus gue bakar. Beres.", ""],
 ]
 
 const FOOD_DONE := [
-	["leo", "Hambar. Alot. ...Tapi enak.", "happy"],
-	["leo", "Ini makanan pertama yang gue cari sendiri.", "happy"],
+	["leo", "Hmm. Hambar. Alot. ...Tapi kok enak, ya?", "happy"],
+	["leo", "Ini makanan pertama yang gue cari sendiri, tau.", "happy"],
 	["mind", "...Lumayan.", ""],
-	["leo", "Barusan lo muji gue?", "shock"],
-	["mind", "Nggak.", ""],
+	["leo", "Hah?! Barusan lo muji gue?", "shock"],
+	["mind", "Nggak. Salah denger lo.", ""],
 ]
 
-const NO_FARM_YET := [["leo", "Abis ini kayaknya gue harus mulai nanam sesuatu.", "think"]]
+const NO_FARM_YET := [["leo", "Abis ini... kayaknya enak juga kalau nanam sesuatu.", "think"]]
 
 const LETTER_START := [
-	["leo", "Ada botol ketimbun. Isinya sobekan surat.", "shock"],
-	["leo", "'Leo, kalau lo baca ini...' Ini buat gue?!", "shock"],
+	["leo", "Lho, ada botol ketimbun. Isinya... sobekan surat?", "shock"],
+	["leo", "\"Leo, kalau lo baca ini...\" Hah? Ini buat gue?!", "shock"],
 	["mind", "Paling isinya orang ngetawain lo.", ""],
-	["leo", "Cuma satu cara buat tau. Cari sisanya.", "think"],
+	["leo", "Ya cuma satu cara buat tau. Cari sisanya.", "think"],
 ]
 
 const LETTER_DONE := [
-	["leo", "'...gue nggak pernah nganggep lo gagal. Pulang kalau udah siap. - R'", "sad"],
-	["leo", "Ternyata ada yang nungguin.", "happy"],
+	["leo", "\"Gue nggak pernah nganggep lo gagal. Pulang kalau udah siap. - R\"", "sad"],
+	["leo", "...Ternyata ada yang nungguin gue.", "happy"],
 	["mind", "...", ""],
 ]
 
 const CRAB_START := [
-	["leo", "Ada kepiting ngintip dari lubang. Laper juga lo?", "think"],
+	["leo", "Eh, ada kepiting ngintip. Laper juga lo, Bro?", "think"],
 	["mind", "Ngurus diri sendiri aja belum becus.", ""],
-	["leo", "Dua kerang doang. Bisa.", ""],
+	["leo", "Dua kerang doang, elah. Bisa.", ""],
 ]
 
 const CRAB_DONE := [
-	["leo", "Nih. Makan yang banyak, Capit.", "happy"],
-	["leo", "Gue punya tetangga sekarang.", "happy"],
+	["leo", "Nih, makan yang banyak, Capit.", "happy"],
+	["leo", "Asik... gue punya tetangga!", "happy"],
 ]
 
 const GATE := [
-	[["mind", "Lo belum bisa ke sana. Urusin diri lo dulu sekarang.", ""], ["leo", "...Iya. Nanti.", "sad"]],
-	[["leo", "Pulaunya gede. Tapi gue harus mikirin diri gue dulu, baru jelajah.", "think"]],
+	[["mind", "Mau ke mana? Urus diri lo dulu, gih.", ""], ["leo", "...Iya, iya. Nanti.", "sad"]],
+	[["leo", "Pulaunya gede juga. Tapi beresin diri sendiri dulu, baru jelajah.", "think"]],
 ]
 
 const FRIEND_START := [
-	["leo", "Ada ayam! Eh ada bebek juga. Kalau bisa jinak, gue ada temen.", "happy"],
+	["leo", "Ayam! Eh, bebek juga! Kalau jinak, gue ada temen, nih.", "happy"],
 	["mind", "Liat muka lo aja mereka kabur.", ""],
-	["leo", "Makanya dikasih makan. Gali cacing dulu, terus kejar pelan-pelan.", "think"],
+	["leo", "Makanya disogok makanan. Gali cacing dulu, terus kejar pelan-pelan.", "think"],
 ]
 
-const FIRST_REFUSE := [["leo", "Ditolak. ...Wajar, kita baru kenal. Coba lagi.", "sad"]]
+const FIRST_REFUSE := [["leo", "Ditolak, cuy. ...Wajar sih, baru kenal. Coba lagi.", "sad"]]
 
 const FRIEND_DONE := [
-	["leo", "Dia ngikutin gue! Gue nggak maksa, dia yang mau.", "happy"],
-	["mind", "...Ternyata ada yang percaya sama lo.", ""],
+	["leo", "Eh, dia ngikutin! Gue nggak maksa, lho. Dia yang mau.", "happy"],
+	["mind", "...Ada juga yang percaya sama lo.", ""],
 ]
 
 const SEASON_LINES := [
-	[["leo", "Bunga mekar. Udah musim semi lagi.", "happy"]],
-	[["leo", "Panas banget. Musim panas dateng.", "think"]],
-	[["leo", "Daunnya pada rontok. Musim gugur.", "think"]],
-	[["leo", "Dingin... salju di pulau? Gue harus siap-siap.", "shock"]],
+	[["leo", "Wah, bunga mekar! Udah semi lagi.", "happy"]],
+	[["leo", "Buset, panas banget. Musim panas, nih.", "think"]],
+	[["leo", "Daunnya pada rontok... udah musim gugur.", "think"]],
+	[["leo", "Brrr! Salju?! Di pulau? Gue harus siap-siap!", "shock"]],
 ]
 
 const JOURNAL_SMALL := [
-	"Nggak ada yang besar. Tapi gue masih di sini, dan gue nggak nyerah.",
-	"Hari ini gue nyoba lagi. Itu udah dihitung.",
-	"Gue jalan keliling pantai dan nggak ngerasa sepanik kemarin.",
+	"Nggak ada yang wah sih. Tapi gue masih di sini, dan gue nggak nyerah.",
+	"Hari ini gue nyoba lagi. Udah, itu aja. Dan itu dihitung.",
+	"Gue jalan keliling pantai, dan nggak sepanik kemarin.",
 ]
 
-## Jurnal malam: satu kemenangan kecil, dibantah isi kepala, dijawab Leo.
+## Perdebatan malam: bisikan, lalu pemain memilih jawabannya.
+const DEBATES := [
+	["Halah, gitu doang ditulis. Orang lain mah udah bisa dari dulu.",
+		[["Orang lain bukan gue. Gue lawannya gue yang kemarin.", 5, "...Sok bijak."],
+		["Mungkin. Tapi hari ini gue tetep ngelakuin.", 3, "Ya, ya. Liat besok."],
+		["...Iya juga, ya.", 0, "Nah. Tidur sana."]]],
+	["Besok juga gagal. Lo tau kan, ujungnya selalu gitu?",
+		[["Kalau gagal ya diulang. Gampang.", 5, "Kok lo jadi ngeyel, sih?"],
+		["Bisa jadi. Tapi gue mau tau dulu.", 3, "Terserah."],
+		["Gue takut, jujur aja.", 2, "...Tumben lo ngaku."]]],
+	["Di kota nggak ada yang nyariin lo, tau. Nggak ada.",
+		[["Ya udah. Gue yang nyariin diri gue sendiri.", 5, "..."],
+		["Lo nggak tau itu. Lo cuma nebak.", 4, "Sialan. Pinter juga lo."],
+		["...Mungkin emang nggak ada.", 0, "Kan. Gue bilang juga."]]],
+	["Lo tuh cuma pura-pura bisa. Nanti juga ketauan.",
+		[["Tendanya berdiri. Itu nggak pura-pura.", 5, "...Oke, yang itu gue kalah."],
+		["Pura-pura sambil belajar, lama-lama bisa.", 3, "Licik juga."],
+		["Gimana kalau bener?", 1, "Pikirin aja semaleman."]]],
+]
+
 static func journal(day: int, wins: Array) -> Array:
-	var win: String = "Gue berhasil: %s." % ", ".join(wins) if not wins.is_empty() else JOURNAL_SMALL[day % JOURNAL_SMALL.size()]
+	var win: String = "Gue berhasil: %s!" % ", ".join(wins) if not wins.is_empty() else JOURNAL_SMALL[day % JOURNAL_SMALL.size()]
+	var debate: Array = DEBATES[(day - 1) % DEBATES.size()]
+	var options: Array = debate[1].map(func(o: Array) -> Dictionary:
+		return {"text": o[0], "confidence": o[1], "then": [["mind", o[2], ""]]})
 	return [
-		["leo", "Jurnal, hari ke-%d. %s" % [day, win], "think"],
-		["mind", "Segitu doang ditulis?", ""],
-		["leo", "Iya. Segitu juga bukti.", "happy"],
+		["leo", "Jurnal, hari ke-%d. Hmm... apa ya? Oh. %s" % [day, win], "think"],
+		["mind", debate[0], ""],
+		["choice", options],
+		["leo", "Udah ah. Tidur. Besok kita lanjut.", "happy"],
 	]

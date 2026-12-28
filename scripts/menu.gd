@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal chosen(choice: String)  # "continue" atau "new"
 
+const Screen := preload("res://scripts/screen.gd")
 var open := false
 var _has_save := false
 var _confirm := false  # tanya dulu sebelum menimpa simpanan
@@ -38,8 +39,13 @@ func _text(text: String, y: float, size: int, color := Color.WHITE) -> void:
 	_pad.draw_string_outline(font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, 640, size, 6, Color("2b1e24"))
 	_pad.draw_string(font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, 640, size, color)
 
+func _process(_delta: float) -> void:
+	if open:
+		offset = Screen.pad(self)
+		_pad.queue_redraw()
+
 func _draw_menu() -> void:
-	_pad.draw_rect(Rect2(0, 0, 640, 360), Color(0.05, 0.06, 0.16, 0.6))
+	_pad.draw_rect(Screen.full(self), Color(0.05, 0.06, 0.16, 0.6))
 	_text("THE LITTLE PROOF", 84, 46, Color("ffcf6b"))
 	_text("A War Within", 116, 20)
 	if _confirm:
@@ -69,7 +75,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed:
 		get_viewport().set_input_as_handled()
 		for i in options.size():
-			if _rect(i).has_point(event.position):
+			if _rect(i).has_point(event.position - offset):
 				choose(options[i][0])
 				return
 	elif event is InputEventKey and event.pressed and not event.echo:
