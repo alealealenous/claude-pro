@@ -1,7 +1,7 @@
-"""Potong Denis (15 ekspresi, 7 frame jalan samping, 3 pose) dari lembar referensi.
+"""Potong Denis (15 ekspresi, 3 pose) dari lembar referensi dan buat frame jalan/larinya.
 Jalankan sebelum ale_faces.py dan leo_from_ref.py."""
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "leo_test"
@@ -54,18 +54,15 @@ def figures(box):
             start = None
     return out
 
-walk = figures((0, 775, 930, 1015))
-poses = figures((955, 775, 1536, 1015))
-SCALE = 41 / max(p.height for p in poses)  # tinggi Denis 41 pixel, sedikit di bawah Ale
+front, back, side = figures((955, 775, 1536, 1015))
+SCALE = 41 / max(front.height, back.height, side.height)  # tinggi Denis 41 pixel, sedikit di bawah Ale
 
-def shrink(img, scale=SCALE):
-    small = img.resize((round(img.width * scale), round(img.height * scale)), Image.BOX)
+def shrink(img):
+    small = img.resize((round(img.width * SCALE), round(img.height * SCALE)), Image.BOX)
     small.putdata([(r, g, b, 255) if a > 110 else CLEAR for r, g, b, a in small.get_flattened_data()])
     return small
 
-# gambar jalannya lebih kecil dari pose diam, jadi diskalakan sendiri; frame pertama pose berdiri, dibuang
-WALK_SCALE = 40 / max(f.height for f in walk[1:])
-walk, (front, back, side) = [shrink(f, WALK_SCALE) for f in walk[1:]], [shrink(p) for p in poses]
+front, back, side = shrink(front), shrink(back), shrink(side)
 
 def cell(img, dy=0):
     out = Image.new("RGBA", (FW, FH), CLEAR)
@@ -75,15 +72,98 @@ def cell(img, dy=0):
 def step(img, i, lift):
     """Depan dan belakang: kaki diangkat bergantian."""
     base, hip, mid = cell(img), FH - 10, FW // 2
-    left = [2, lift, 2, 0, 0, 0][i]
-    right = [0, 0, 0, 2, lift, 2][i]
+    left = [0, 2, lift, 2, 0, 0, 0, 0][i]
+    right = [0, 0, 0, 0, 0, 2, lift, 2][i]
     out = Image.new("RGBA", (FW, FH), CLEAR)
     for x0, x1, up in ((0, mid, left), (mid, FW, right)):
         leg = base.crop((x0, hip - 3, x1, FH))
         out.paste(leg, (x0, hip - 3 - up), leg)
     body = base.crop((0, 0, FW, hip))
-    out.paste(body, (0, -1 if i % 3 == 1 else 0), body)
+    out.paste(body, (0, -1 if i % 4 in (1, 2) else 0), body)
     return out
+
+# ---- samping (menghadap kiri): kaki dan tangan digambar per frame ----
+LINE = (30, 14, 32, 255)
+SHORTS, SHORTS_FAR = (58, 48, 58, 255), (36, 30, 40, 255)
+SKIN, SKIN_FAR = (246, 166, 104, 255), (184, 116, 76, 255)
+SHIRT, STRIPE = (244, 232, 220, 255), (164, 36, 52, 255)
+OX, OY = (FW - side.width) // 2, FH - 1 - side.height
+HIP, SHOULDER = (9.5, 31), (9.5, 21)
+SANDAL = side.crop((3, 37, 13, 41))
+
+def outlined(layer):
+    out = layer.copy()
+    for x in range(FW):
+        for y in range(FH):
+            if not layer.getpixel((x, y))[3] and any(
+                    0 <= nx < FW and 0 <= ny < FH and layer.getpixel((nx, ny))[3]
+                    for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))):
+                out.putpixel((x, y), LINE)
+    return out
+
+def thick(d, p0, p1, colour, width):
+    steps = int(max(abs(p1[0] - p0[0]), abs(p1[1] - p0[1]))) * 2 + 1
+    for i in range(steps + 1):
+        x = round(OX + p0[0] + (p1[0] - p0[0]) * i / steps - width / 2)
+        y = round(OY + p0[1] + (p1[1] - p0[1]) * i / steps - width / 2)
+        d.rectangle((x, y, x + width - 1, y + width - 1), fill=colour)
+
+def leg(foot_x, lift, far, bob):
+    layer = Image.new("RGBA", (FW, FH), CLEAR)
+    d = ImageDraw.Draw(layer)
+    hip = (HIP[0], HIP[1] + bob)
+    ankle = (HIP[0] + foot_x, 37 - lift)
+    knee = ((hip[0] + ankle[0]) / 2 - 1 - lift * 0.6, (hip[1] + ankle[1]) / 2)
+    thick(d, knee, ankle, SKIN_FAR if far else SKIN, 3)
+    thick(d, hip, knee, SHORTS_FAR if far else SHORTS, 4)
+    layer = outlined(layer)
+    sandal = SANDAL.copy()
+    if far:
+        sandal.putdata([(int(r * 0.7), int(g * 0.7), int(b * 0.7), a) for r, g, b, a in sandal.get_flattened_data()])
+    layer.paste(sandal, (round(OX + ankle[0] - 6.5), round(OY + ankle[1])), sandal)
+    return layer
+
+def arm(swing, raised, far, bob):
+    layer = Image.new("RGBA", (FW, FH), CLEAR)
+    d = ImageDraw.Draw(layer)
+    start = (SHOULDER[0], SHOULDER[1] + bob)
+    elbow = (start[0] + swing * 0.45 + (1.5 if raised else 0), start[1] + 4)
+    hand = (start[0] + swing - (1.5 if raised else 0), start[1] + 8 - raised - abs(swing) * 0.25)
+    thick(d, start, elbow, STRIPE if far else SHIRT, 3)
+    if not far:
+        thick(d, (start[0], start[1] + 2), (start[0], start[1] + 2), STRIPE, 2)
+    thick(d, elbow, hand, SKIN_FAR if far else SKIN, 3)
+    return outlined(layer)
+
+def make_torso():
+    """Badan tanpa kaki dan tanpa lengan bawaan (ditambal garis-garis baju)."""
+    body = side.crop((0, 0, side.width, 32))
+    for y in range(19, 30):  # baju dicat ulang bergaris rapi, garis tepinya dibiarkan
+        for x in range(body.width):
+            r, g, b, al = body.getpixel((x, y))
+            if al and r + g + b > 130:
+                body.putpixel((x, y), STRIPE if y % 3 == 0 else SHIRT)
+    out = Image.new("RGBA", (FW, FH), CLEAR)
+    out.paste(body, (OX, OY), body)
+    return out
+
+TORSO = make_torso()
+CYCLE = {
+    "walk": {"x": [-6, -3, 0, 3, 5, 5, 1, -4], "lift": [0, 0, 0, 0, 1, 3, 4, 2], "bob": [0, 0, -1, -1, 0, 0, -1, -1], "lean": 0},
+    "run": {"x": [-7, -6, 0, 1, 6, 5, 0, -2], "lift": [0, 0, 0, 0, 2, 3, 3, 2], "bob": [1, 1, -1, -1, 1, 1, -1, -1], "lean": 1},
+}
+
+def left_side(mode, i):
+    c, j = CYCLE[mode], (i + 4) % 8
+    bob, lean, running = c["bob"][i], c["lean"], mode == "run"
+    swing = lambda k: -c["x"][k] * (0.9 if running else 0.8)
+    out = arm(swing(j), 2 if running else 0, True, bob)
+    for part in (leg(c["x"][j], c["lift"][j], True, bob), leg(c["x"][i], c["lift"][i], False, bob)):
+        out = Image.alpha_composite(out, part)
+    top = Image.new("RGBA", (FW, FH), CLEAR)
+    top.paste(TORSO, (-lean, bob), TORSO)
+    out = Image.alpha_composite(out, top)
+    return Image.alpha_composite(out, arm(swing(i) - lean / 2, 2 if running else 0, False, bob))
 
 def bend(img, depth):
     base = cell(img)
@@ -95,7 +175,7 @@ def bend(img, depth):
     return full
 
 # kolom: diam, jalan 7, lari 7, ambil 4   baris: bawah, atas, kiri, kanan
-N = len(walk)
+N = 8
 COUNT = 1 + N * 2 + 4
 sheet = Image.new("RGBA", (FW * COUNT, FH * 4), CLEAR)
 for row, direction in enumerate(("down", "up", "left", "right")):
@@ -103,12 +183,11 @@ for row, direction in enumerate(("down", "up", "left", "right")):
         img = front if direction == "down" else back
         cells = [cell(img)] + [step(img, i, 3) for i in range(N)] + [step(img, i, 5) for i in range(N)] + [bend(img, d) for d in (2, 5, 5, 2)]
     else:
-        # gambar jalan menghadap kanan, pose samping menghadap kiri
-        mirror = (lambda c: c.transpose(Image.FLIP_LEFT_RIGHT)) if direction == "left" else (lambda c: c)
+        mirror = (lambda c: c) if direction == "left" else (lambda c: c.transpose(Image.FLIP_LEFT_RIGHT))
         stand = side if direction == "left" else side.transpose(Image.FLIP_LEFT_RIGHT)
-        cells = [cell(stand)] + [mirror(cell(f)) for f in walk] + [mirror(cell(f, -1 if i % 2 else 0)) for i, f in enumerate(walk)]
+        cells = [cell(stand)] + [mirror(left_side(m, i)) for m in ("walk", "run") for i in range(N)]
         cells += [bend(stand, d) for d in (2, 5, 5, 2)]
     for col, c in enumerate(cells):
         sheet.paste(c, (col * FW, row * FH))
 sheet.save(OUT / "denis_sheet.png")
-print("denis: jalan", len(walk), "frame")
+print("denis selesai")
