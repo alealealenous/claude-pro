@@ -63,53 +63,108 @@ def facing(img, left_up, right_up, arm, bob):
     return frame([(only(img, L_LEG), 0, -left_up), (only(img, R_LEG), 0, -right_up),
                   (body, 0, bob), (only(img, L_ARM), 0, bob + arm), (only(img, R_ARM), 0, bob - arm)])
 
-# ---- samping: kaki digeser miring dari pinggul, kaki jauh lebih gelap ----
-HIP = 35
-SHOE = 39  # mulai baris ini sepatu digeser utuh, supaya solnya rata dan tetap menghadap depan
+# ---- samping: kaki dan tangan digambar per frame supaya benar-benar berayun ----
+from PIL import ImageDraw
 
-def leg(swing, lift, shade):
-    out = Image.new("RGBA", (FW, FH), CLEAR)
-    ox, oy = (FW - 24) // 2, FH - 44
-    for y in range(HIP - 2, 43):  # 2 baris cadangan supaya tidak putus saat badan naik
-        k = max(0.0, min(1.0, (y - HIP) / (SHOE - HIP)))
-        dx = round(swing * k)
-        dy = round(lift * k)
-        for x in range(24):
-            r, g, b, a = side.getpixel((x, y))
-            if a and 0 <= ox + x + dx < FW:
-                out.putpixel((ox + x + dx, oy + y - dy), (int(r * shade), int(g * shade), int(b * shade), 255))
+LINE = (16, 8, 24, 255)
+PANTS, PANTS_FAR = (32, 56, 100, 255), (20, 34, 66, 255)
+SLEEVE, SLEEVE_FAR = (236, 238, 246, 255), (160, 166, 190, 255)
+CYAN, SKIN, SKIN_FAR = (36, 196, 232, 255), (255, 208, 176, 255), (206, 150, 122, 255)
+OX, OY = (FW - 24) // 2, FH - 44          # posisi sprite 24x43 di dalam frame
+HIP_X, HIP_Y, SHOULDER = 12, 33, (12, 23)
+SHOE_IMG = side.crop((6, 39, 16, 43))
+
+def outlined(layer):
+    """Beri garis tepi 1 pixel di sekeliling bagian tubuh."""
+    out = layer.copy()
+    for x in range(FW):
+        for y in range(FH):
+            if layer.getpixel((x, y))[3]:
+                continue
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= nx < FW and 0 <= ny < FH and layer.getpixel((nx, ny))[3]:
+                    out.putpixel((x, y), LINE)
+                    break
     return out
 
-def profile(swing, lift_near, lift_far, bob, lean=0):
-    # kaki yang sedang terangkat ditekuk sedikit ke belakang, biar sepatunya tidak terlihat bertumpuk
-    back_near = 3 if swing == 0 and lift_near > lift_far else 0
-    back_far = 3 if swing == 0 and lift_far > lift_near else 0
-    out = Image.alpha_composite(leg(-swing + back_far, lift_far, 0.72), leg(swing + back_near, lift_near, 1.0))
-    torso = only(side, (0, 0, 24, HIP + 1))
-    return Image.alpha_composite(out, frame([(torso, -lean, bob)]))
+def thick(d, points, colour, width):
+    """Garis tebal dari kotak-kotak kecil, supaya tetap tajam."""
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        steps = int(max(abs(x1 - x0), abs(y1 - y0))) * 2 + 1
+        for i in range(steps + 1):
+            x = round(OX + x0 + (x1 - x0) * i / steps - width / 2)
+            y = round(OY + y0 + (y1 - y0) * i / steps - width / 2)
+            d.rectangle((x, y, x + width - 1, y + width - 1), fill=colour)
 
-WALK = [(0, 1), (1, 2), (0, 3), (0, 1), (0, 0), (0, 0), (0, 0), (0, 0)]
-STEPS = [1, 2, 3, 2, 1, 0, 0, 0]
+def leg(foot_x, lift, far, bob):
+    layer = Image.new("RGBA", (FW, FH), CLEAR)
+    d = ImageDraw.Draw(layer)
+    hip = (HIP_X, HIP_Y + bob)
+    ankle = (HIP_X + foot_x, 39 - lift)
+    knee = ((hip[0] + ankle[0]) / 2 - 1 - lift * 0.6, (hip[1] + ankle[1]) / 2)  # lutut menekuk ke depan
+    thick(d, [hip, knee, ankle], PANTS_FAR if far else PANTS, 4)
+    layer = outlined(layer)
+    shoe = SHOE_IMG.copy()
+    if far:
+        shoe = shoe.copy()
+        shoe.putdata([(int(r * 0.7), int(g * 0.7), int(b * 0.7), a) for r, g, b, a in shoe.getdata()])
+    layer.paste(shoe, (round(OX + ankle[0] - 6), round(OY + ankle[1])), shoe)
+    return layer
 
-def down_up(img, mode, i):
-    if mode == "idle":
-        return frame([(img, 0, 0)])
-    lift = 2 if mode == "walk" else 4
-    left = [0, 1, lift, 1, 0, 0, 0, 0][i]
-    right = [0, 0, 0, 0, 0, 1, lift, 1][i]
-    arm = [0, 1, 1, 1, 0, -1, -1, -1][i] * (1 if mode == "walk" else 2)
-    bob = [0, -1, -1, 0, 0, -1, -1, 0][i] * (1 if mode == "walk" else 2)
-    return facing(img, left, right, arm, bob)
+def arm(swing, raised, far, bob):
+    layer = Image.new("RGBA", (FW, FH), CLEAR)
+    d = ImageDraw.Draw(layer)
+    sx, sy = SHOULDER[0], SHOULDER[1] + bob
+    elbow = (sx + swing * 0.45 + (1.5 if raised else 0), sy + 4)
+    hand = (sx + swing - (1.5 if raised else 0), sy + 8 - raised - abs(swing) * 0.25)
+    thick(d, [(sx, sy), elbow, hand], SLEEVE_FAR if far else SLEEVE, 3)
+    if not far:
+        thick(d, [elbow, elbow], CYAN, 2)
+    thick(d, [(hand[0], hand[1] + 1.5)] * 2, SKIN_FAR if far else SKIN, 3)
+    return outlined(layer)
+
+def torso():
+    """Badan tanpa kaki dan tanpa lengan bawaan (ditambal warna jaket)."""
+    body = only(side, (0, 0, 24, 34))
+    for y in range(22, 33):
+        for x in range(9, 15):
+            if body.getpixel((x, y))[3]:
+                colour = SLEEVE if y < 29 and x < 13 else (SLEEVE_FAR if y < 30 else PANTS)
+                body.putpixel((x, y), colour)
+    return body
+
+TORSO = torso()
+
+# per frame: posisi kaki depan (x negatif = melangkah maju) dan tinggi angkatnya
+CYCLE = {
+    "walk": {"x": [-6, -3, 0, 3, 5, 5, 1, -4], "lift": [0, 0, 0, 0, 1, 3, 4, 2], "bob": [0, 0, -1, -1, 0, 0, -1, -1], "lean": 0},
+    "run": {"x": [-8, -4, 1, 5, 7, 7, 1, -6], "lift": [1, 0, 0, 1, 4, 7, 7, 4], "bob": [0, 1, -1, -2, 0, 1, -1, -2], "lean": 2},
+}
 
 def left_side(mode, i):
     if mode == "idle":
         return frame([(side, 0, 0)])
-    reach, up, lean = (4, 1, 0) if mode == "walk" else (7, 3, 2)
-    swing = round(reach * [-1, -0.6, 0, 0.6, 1, 0.6, 0, -0.6][i])
-    near = up if i == 2 else (up // 2 if i in (1, 3) else 0)
-    far = up if i == 6 else (up // 2 if i in (5, 7) else 0)
+    c = CYCLE[mode]
+    j = (i + 4) % 8  # sisi jauh berlawanan setengah langkah
+    bob, lean, running = c["bob"][i], c["lean"], mode == "run"
+    swing_near = -c["x"][i] * (0.9 if running else 0.8)
+    swing_far = -c["x"][j] * (0.9 if running else 0.8)
+    raised = 3 if running else 0
+    out = arm(swing_far, raised, True, bob)
+    out = Image.alpha_composite(out, leg(c["x"][j], c["lift"][j], True, bob))
+    out = Image.alpha_composite(out, leg(c["x"][i], c["lift"][i], False, bob))
+    out = Image.alpha_composite(out, frame([(TORSO, -lean, bob)]))
+    return Image.alpha_composite(out, arm(swing_near - lean / 2, raised, False, bob))
+
+def down_up(img, mode, i):
+    if mode == "idle":
+        return frame([(img, 0, 0)])
+    lift = 3 if mode == "walk" else 5
+    left = [0, 2, lift, 2, 0, 0, 0, 0][i]
+    right = [0, 0, 0, 0, 0, 2, lift, 2][i]
+    arm = [0, 1, 2, 1, 0, -1, -2, -1][i] * (1 if mode == "walk" else 2)
     bob = [0, -1, -1, 0, 0, -1, -1, 0][i] * (1 if mode == "walk" else 2)
-    return profile(swing, near, far, bob, lean)
+    return facing(img, left, right, arm, bob)
 
 def bend(img, depth):
     """Gerakan ambil barang: badan turun, kaki tetap."""
