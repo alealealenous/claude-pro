@@ -1,0 +1,42 @@
+"""Potong 15 ekspresi Ale dari lembar referensi dan buat halaman coba dialog.
+Jalankan: python3 tools/ale_faces.py  (hasil: tools/leo_test/faces/ dan dialog.html)"""
+import base64, io, json
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / "leo_test"
+(OUT / "faces").mkdir(parents=True, exist_ok=True)
+ref = Image.open(ROOT / "art" / "ale_faces.png").convert("RGBA")
+data = json.loads((ROOT / "art" / "ekspresi.json").read_text())
+
+px = ref.load()
+for y in range(ref.height):
+    for x in range(ref.width):
+        r, g, b, _ = px[x, y]
+        if r > 170 and b > 170 and g < 90:
+            px[x, y] = (0, 0, 0, 0)
+        elif r > 90 and b > 90 and g < min(r, b) * 0.5:  # sisa magenta di tepi
+            px[x, y] = (30, 14, 32, 255)
+
+COLS, ROWS = [0, 322, 625, 925, 1225, 1536], [0, 338, 676, 1024]
+faces = {}
+for i, name in enumerate(data["urutan"]):
+    cell = ref.crop((COLS[i % 5], ROWS[i // 5], COLS[i % 5 + 1], ROWS[i // 5 + 1]))
+    bottom = cell.getbbox()[3]
+    left, _, right, _ = cell.crop((0, bottom - 25, cell.width, bottom)).getbbox()  # bahu
+    canvas = Image.new("RGBA", (340, 336), (0, 0, 0, 0))
+    canvas.paste(cell, (170 - (left + right) // 2, 336 - bottom), cell)  # bahu selalu di tempat yang sama
+    faces[name] = canvas.resize((200, 198), Image.LANCZOS)
+    faces[name].save(OUT / "faces" / (name + ".png"))
+
+def uri(img):
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+page = (ROOT / "ale_dialog_page.html").read_text()
+page = page.replace("__FACES__", json.dumps({n: uri(f) for n, f in faces.items()}))
+page = page.replace("__RULES__", json.dumps(data["aturan"]))
+(OUT / "dialog.html").write_text(page)
+print("wajah:", len(faces))

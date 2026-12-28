@@ -1,0 +1,19 @@
+{
+ "urutan": ["senyum","ketawa","semangat","lega","kaget","bingung","mikir","pede","serius","marah","malu","panik","sedih","nangis","ngantuk"],
+ "aturan": [
+  ["nangis", "hiks|huaa|nangis"],
+  ["ketawa", "haha|wkwk|hehe|ngakak"],
+  ["ngantuk", "hoam|ngantuk|tidur|zzz"],
+  ["malu", "malu|cie|apaan sih"],
+  ["marah", "sialan|berisik|!!|kurang ajar|kesel"],
+  ["panik", "aduh|gawat|mampus|tolong|gimana dong"],
+  ["sedih", "maaf|sendirian|kangen|gagal|payah|^\\.\\.\\."],
+  ["kaget", "\\?!|hah|apa itu|buset|astaga"],
+  ["semangat", "ayo|gas|berhasil|yes|asik"],
+  ["pede", "gampang|liat aja|bisa, kok|tenang aja"],
+  ["mikir", "hmm|kayaknya|mungkin|coba pikir"],
+  ["lega", "syukur|akhirnya|untung|lega"],
+  ["bingung", "\\?"],
+  ["serius", "harus|jangan|nggak boleh"]
+ ]
+}
