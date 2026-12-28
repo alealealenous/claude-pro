@@ -7,6 +7,9 @@ const Dialog := preload("res://scripts/dialog.gd")
 const Touch := preload("res://scripts/touch.gd")
 const Wildlife := preload("res://scripts/wildlife.gd")
 const Surf := preload("res://scripts/surf.gd")
+const Menu := preload("res://scripts/menu.gd")
+const Save := preload("res://scripts/save.gd")
+const AUTOSAVE := 4.0
 
 const MAP := Vector2i(72, 46)  # dalam tile 16px
 const JUNGLE_ROWS := 11
@@ -61,6 +64,8 @@ var toast := Label.new()
 var sfx := AudioStreamPlayer.new()
 var steps := AudioStreamPlayer.new()
 var surf := Surf.new()
+var menu := Menu.new()
+var _save_wait := AUTOSAVE
 
 func _ready() -> void:
 	seed(12)
@@ -87,7 +92,69 @@ func _ready() -> void:
 	dialog.line_started.connect(_on_line)
 	dialog.finished.connect(_on_dialog_finished)
 	touch.pressed.connect(_on_touch)
-	_intro()
+	menu.chosen.connect(_on_menu)
+	add_child(menu)
+	state = "menu"
+	hud.visible = false
+	touch.visible = false
+	menu.show_menu(Save.exists())
+
+func _on_menu(choice: String) -> void:
+	hud.visible = true
+	touch.visible = true
+	if choice == "continue":
+		_load_game()
+	else:
+		Save.erase()
+		_intro()
+
+func save_game() -> void:
+	if not ("tent" in active or "tent" in done):
+		return  # intro belum selesai
+	Save.write({"inventory": inventory, "confidence": confidence, "active": active, "done": done,
+		"x": leo.position.x, "y": leo.position.y, "gate": _gate_count})
+
+func _load_game() -> void:
+	var data := Save.read()
+	for kind in inventory:
+		inventory[kind] = int(data.get("inventory", {}).get(kind, 0))
+	confidence = int(data.get("confidence", 5))
+	bar.value = confidence
+	active.assign(data.get("active", []))
+	done.assign(data.get("done", []))
+	_gate_count = int(data.get("gate", 0))
+	_stand()
+	if "tent" in done:
+		_show_tent()
+	if "fire" in done or "fire" in active:
+		fire.visible = true
+	if "fire" in done:
+		_light_fire()
+	leo.position = Vector2(float(data.get("x", START.x)), float(data.get("y", START.y)))
+	if _blocked(leo.position):
+		leo.position = START
+	state = "play"
+	_update_hud()
+	# kalau halaman ditutup di tengah adegan, lanjutkan rantai mission-nya
+	if "tent" in done:
+		start_mission("fire")
+	if "fire" in done:
+		start_mission("food")
+	if "letter" in active and _ready_for("letter"):
+		_complete("letter")
+
+func _show_tent() -> void:
+	tent.texture = _tex("tent")
+	_solids.append(TENT_POS + Vector2(0, -6))
+
+func _light_fire() -> void:
+	fire.texture = _tex("fire")
+	fire.hframes = 2
+	fire.offset = Vector2(0, -10)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and state == "play":
+		save_game()
 
 func _intro() -> void:
 	await _say(Story.INTRO)
@@ -231,7 +298,7 @@ func _build_ui() -> void:
 	hud_goal.add_theme_font_size_override("font_size", 13)
 	caption.position = Vector2(500, 6)
 	caption.add_theme_font_size_override("font_size", 13)
-	hud_items.position = Vector2(500, 44)
+	hud_items.position = Vector2(500, 60)
 	hud_items.add_theme_font_size_override("font_size", 13)
 	bar.position = Vector2(500, 28)
 	bar.size = Vector2(130, 10)
@@ -304,6 +371,7 @@ func start_mission(id: String) -> void:
 	_announce("%s: %s" % [tag, Missions.LIST[id].title])
 	_sound("mission")
 	_update_hud()
+	save_game()
 
 func _ready_for(id: String) -> bool:
 	var need: Dictionary = Missions.LIST[id].need
@@ -417,6 +485,7 @@ func _pick(item: Sprite2D) -> void:
 	_sound("pickup")
 	_float_text("+1 " + Missions.LABEL[kind], spot)
 	_update_hud()
+	save_game()
 	# bahan tumbuh lagi setelah beberapa saat
 	get_tree().create_timer(RESPAWN).timeout.connect(_add_item.bind(kind, spot))
 
@@ -448,6 +517,7 @@ func _dig(worm: Sprite2D) -> void:
 		state = "play"
 		start_mission("letter")
 	_update_hud()
+	save_game()
 	if _ready_for("letter"):
 		_complete("letter")
 
@@ -461,15 +531,13 @@ func _complete(id: String) -> void:
 	_sound("build")
 	_boost(8 if Missions.LIST[id].optional else 20)
 	if id == "tent":
-		tent.texture = _tex("tent")
-		_solids.append(TENT_POS + Vector2(0, -6))
+		_show_tent()
 		leo.position = TENT_POS + Vector2(0, 26)
 		_facing = 1
 		leo.frame = COLS
 	elif id == "fire":
-		fire.texture = _tex("fire")
-		fire.hframes = 2
-		fire.offset = Vector2(0, -10)
+		_light_fire()
+	save_game()
 	await get_tree().create_timer(0.8).timeout
 	_announce("Mission selesai: " + Missions.LIST[id].title)
 	match id:
@@ -518,13 +586,16 @@ func _check_triggers(dir: Vector2) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode in [KEY_SHIFT, KEY_K] and not dialog.active:
-			_try_jump()
-		if event.keycode in [KEY_E, KEY_SPACE, KEY_ENTER]:
+		if event.keycode in [KEY_A, KEY_SPACE, KEY_ENTER]:
 			if dialog.active:
 				dialog.advance()
 			else:
 				_on_action()
+		elif event.keycode == KEY_S:
+			if dialog.active:
+				dialog.advance()
+			else:
+				_try_jump()
 
 func _blocked(pos: Vector2) -> bool:
 	if pos.x < 8 or pos.x > MAP.x * 16 - 8 or pos.y < GATE_Y - 6 or pos.y > SHORE_Y + 4:
@@ -553,9 +624,9 @@ func _process(delta: float) -> void:
 		return
 	var dir := touch.direction
 	var keys := Vector2(
-		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
-		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
-	var running := touch.b_held or Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)
+		float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
+		float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
+	var running := touch.b_held or Input.is_physical_key_pressed(KEY_S)
 	if keys != Vector2.ZERO:
 		dir = keys.normalized()
 	var moved := 0.0
@@ -585,6 +656,10 @@ func _process(delta: float) -> void:
 		_walk = 0.0
 		leo.frame = _facing * COLS
 	_update_hint()
+	_save_wait -= delta
+	if _save_wait <= 0.0:
+		_save_wait = AUTOSAVE
+		save_game()
 	_check_triggers(dir)
 
 func _update_hint() -> void:
@@ -598,6 +673,6 @@ func _update_hint() -> void:
 	elif id != "":
 		text = "A: " + Missions.PLACE[Missions.LIST[id].at]
 	elif _jump_target() != Vector2.INF:
-		text = "B: lompat"
+		text = "B / S: lompat"
 	hint.text = text
 	hint.visible = text != ""

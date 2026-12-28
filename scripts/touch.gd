@@ -43,6 +43,8 @@ func _move_stick(pos: Vector2) -> void:
 	direction = _knob / STICK_R if _knob.length() > 9 else Vector2.ZERO
 
 func _input(event: InputEvent) -> void:
+	if not visible:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var button := _button_at(event.position)

@@ -64,9 +64,12 @@ func _finish(id: String) -> void:
 	_check(id in game.done, "mission %s tidak selesai" % id)
 
 func _run() -> void:
+	load("res://scripts/save.gd").erase()
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	await _shot("menu")
+	game.menu.choose("new")
 	await _shot("dialog")
 	await _settle()
 	await _shot("mulai")
@@ -104,6 +107,20 @@ func _run() -> void:
 		await _settle()
 	_check("letter" in game.done, "mission surat tidak selesai")
 	await _shot("akhir")
+	# tutup lalu buka lagi: simpanan harus kembali
+	game.leo.position = Vector2(600, 320)
+	game.save_game()
+	var saved := [game.confidence, game.done.size(), game.inventory.duplicate()]
+	game.queue_free()
+	await process_frame
+	game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	await _shot("lanjut")
+	game.menu.choose("continue")
+	_check([game.confidence, game.done.size(), game.inventory] == saved, "simpanan tidak sama")
+	_check(game.state == "play" and game.leo.position == Vector2(600, 320), "posisi tidak kembali")
+	_check(game.tent.texture.resource_path.ends_with("tent.png") and game.fire.hframes == 2, "camp tidak kembali")
 	if not failed:
 		print("LULUS: semua mission bisa diselesaikan, percaya diri %d%%" % game.confidence)
 		quit()
