@@ -73,7 +73,7 @@ func _show_line() -> void:
 	_name.add_theme_color_override("font_color", Color("9b8cf0") if mind else Color("ffcf6b"))
 	var atlas := AtlasTexture.new()
 	atlas.atlas = preload("res://assets/sprites/leo.png")
-	atlas.region = Rect2(0, 0, 16, 14)
+	atlas.region = Rect2(0, 0, 24, 20)
 	_face.texture = atlas
 	_face.modulate = Color(0.45, 0.38, 0.75) if mind else Color.WHITE
 	var style := StyleBoxFlat.new()

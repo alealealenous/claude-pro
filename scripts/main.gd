@@ -100,9 +100,9 @@ func _build_props() -> void:
 func _build_leo() -> void:
 	leo.texture = _tex("leo_lying")
 	leo.position = Vector2(290, 270)
-	leo.offset = Vector2(0, -8)
+	leo.offset = Vector2(0, -12)
 	world.add_child(leo)
-	emote.position = Vector2(0, -30)
+	emote.position = Vector2(0, -38)
 	emote.visible = false
 	leo.add_child(emote)
 	camera.zoom = Vector2(2.5, 2.5)
@@ -116,7 +116,7 @@ func _stand() -> void:
 	leo.texture = _tex("leo")
 	leo.hframes = 3
 	leo.vframes = 4
-	leo.offset = Vector2(0, -11)
+	leo.offset = Vector2(0, -15)
 
 func _wake_up() -> void:
 	_stand()

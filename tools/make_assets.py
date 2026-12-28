@@ -31,37 +31,71 @@ def outline(img):
                     break
     return out
 
+HAIR_HI, SKIN_SH = (104, 72, 60, 255), (206, 146, 108, 255)
+JACKET, JACKET_SH = (232, 236, 244, 255), (170, 180, 204, 255)
+NEON, SHOE, BLUSH = (56, 214, 226, 255), (48, 44, 62, 255), (232, 130, 112, 255)
+WHITE = (255, 255, 255, 255)
+W, H = 24, 32
+
 def leo(direction, frame):
-    img, d = new(16, 24)
-    bob = 1 if frame else 0
-    step = {0: (0, 0), 1: (-1, 0), 2: (0, -1)}[frame]
-    d.rectangle((5, 17, 7, 21 + step[0]), fill=PANTS)
-    d.rectangle((8, 17, 10, 21 + step[1]), fill=PANTS)
-    d.rectangle((4, 11 + bob, 11, 17), fill=SHIRT)
-    d.rectangle((3, 12 + bob, 3, 16), fill=SKIN)
-    d.rectangle((12, 12 + bob, 12, 16), fill=SKIN)
-    d.rectangle((4, 3 + bob, 11, 10 + bob), fill=SKIN)
-    d.rectangle((4, 2 + bob, 11, 4 + bob), fill=HAIR)
-    d.point([(3, 4 + bob), (3, 5 + bob), (12, 4 + bob), (12, 5 + bob), (7, 1 + bob), (9, 1 + bob)], fill=HAIR)
+    """Leo gaya chibi 24x32: kepala besar, jaket terang bergaris neon."""
+    img, d = new(W, H)
+    b = 1 if frame else 0
+    side = direction in ("left", "right")
+    lift = {0: (0, 0), 1: (2, 0), 2: (0, 2)}[frame]
+    # kaki dan sepatu
+    for x, up in ((8, lift[0]), (13, lift[1])):
+        d.rectangle((x, 25, x + 2, 29 - up), fill=PANTS)
+        d.rectangle((x, 29 - up, x + 2, 30 - up), fill=SHOE)
+        d.point((x + 1, 30 - up), fill=NEON)
+    # badan
+    d.rectangle((7, 18 + b, 16, 25), fill=JACKET)
+    d.rectangle((14, 18 + b, 16, 25), fill=JACKET_SH)
+    d.line((7, 25, 16, 25), fill=PANTS)
     if direction == "down":
-        d.point([(6, 7 + bob), (9, 7 + bob)], fill=OUT)
+        d.rectangle((10, 18 + b, 13, 24), fill=SHIRT)
+        d.line((9, 19 + b, 9, 24), fill=NEON)
+        d.line((14, 19 + b, 14, 24), fill=NEON)
     elif direction == "up":
-        d.rectangle((4, 3 + bob, 11, 9 + bob), fill=HAIR)
+        d.line((8, 21 + b, 15, 21 + b), fill=NEON)
     else:
-        d.rectangle((9, 3 + bob, 11, 7 + bob), fill=HAIR)
-        d.point((5, 7 + bob), fill=OUT)
+        d.line((9, 19 + b, 9, 24), fill=NEON)
+    # lengan
+    for x in ((11,) if side else (5, 17)):
+        d.rectangle((x, 19 + b, x + 1, 22 + b), fill=JACKET_SH if side else JACKET)
+        d.rectangle((x, 23 + b, x + 1, 24 + b), fill=SKIN)
+    # kepala
+    d.rounded_rectangle((4, 4 + b, 19, 18 + b), radius=5, fill=SKIN)
+    d.rounded_rectangle((3, 2 + b, 20, 10 + b), radius=4, fill=HAIR)
+    d.polygon([(8, 2 + b), (11, b), (12, 2 + b), (16, b), (16, 3 + b)], fill=HAIR)
+    d.line((7, 4 + b, 11, 3 + b), fill=HAIR_HI)
+    d.point([(13, 4 + b), (14, 4 + b)], fill=HAIR_HI)
+    if direction == "up":
+        d.rounded_rectangle((3, 2 + b, 20, 16 + b), radius=5, fill=HAIR)
+        d.line((7, 5 + b, 11, 4 + b), fill=HAIR_HI)
+    elif direction == "down":
+        d.polygon([(3, 8 + b), (10, 8 + b), (6, 11 + b), (3, 12 + b)], fill=HAIR)
+        d.polygon([(20, 8 + b), (13, 8 + b), (18, 10 + b), (20, 12 + b)], fill=HAIR)
+        for x in (7, 14):
+            d.rectangle((x, 11 + b, x + 2, 14 + b), fill=OUT)
+            d.point((x, 11 + b), fill=WHITE)
+        d.point([(5, 15 + b), (6, 15 + b), (17, 15 + b), (18, 15 + b)], fill=BLUSH)
+        d.line((11, 16 + b, 12, 16 + b), fill=SKIN_SH)
+    else:  # hadap kiri
+        d.polygon([(20, 7 + b), (12, 7 + b), (15, 11 + b), (16, 15 + b), (20, 14 + b)], fill=HAIR)
+        d.polygon([(3, 8 + b), (9, 8 + b), (4, 11 + b)], fill=HAIR)
+        d.rectangle((6, 11 + b, 8, 14 + b), fill=OUT)
+        d.point((6, 11 + b), fill=WHITE)
+        d.point([(9, 15 + b), (10, 15 + b)], fill=BLUSH)
     img = outline(img)
     return img.transpose(Image.FLIP_LEFT_RIGHT) if direction == "right" else img
 
-sheet, _ = new(48, 96)
+sheet, _ = new(W * 3, H * 4)
 for row, direction in enumerate(("down", "up", "left", "right")):
     for frame in range(3):
-        sheet.paste(leo(direction, frame), (frame * 16, row * 24))
+        sheet.paste(leo(direction, frame), (frame * W, row * H))
 sheet.save(SPR / "leo.png")
-
-lying, d = new(16, 24)
-lying.paste(leo("down", 0), (0, 0))
-lying.rotate(90, expand=True).save(SPR / "leo_lying.png")
+leo("down", 0).rotate(90, expand=True).save(SPR / "leo_lying.png")
 
 def tile(base, specks, n):
     img = Image.new("RGBA", (16, 16), base)
