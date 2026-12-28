@@ -65,12 +65,13 @@ def facing(img, left_up, right_up, arm, bob):
 
 # ---- samping: kaki digeser miring dari pinggul, kaki jauh lebih gelap ----
 HIP = 35
+SHOE = 39  # mulai baris ini sepatu digeser utuh, supaya solnya rata dan tetap menghadap depan
 
 def leg(swing, lift, shade):
     out = Image.new("RGBA", (FW, FH), CLEAR)
     ox, oy = (FW - 24) // 2, FH - 44
-    for y in range(HIP, 43):
-        k = (y - HIP) / (42 - HIP)
+    for y in range(HIP - 2, 43):  # 2 baris cadangan supaya tidak putus saat badan naik
+        k = max(0.0, min(1.0, (y - HIP) / (SHOE - HIP)))
         dx = round(swing * k)
         dy = round(lift * k)
         for x in range(24):
@@ -80,7 +81,10 @@ def leg(swing, lift, shade):
     return out
 
 def profile(swing, lift_near, lift_far, bob, lean=0):
-    out = Image.alpha_composite(leg(-swing, lift_far, 0.62), leg(swing, lift_near, 1.0))
+    # kaki yang sedang terangkat ditekuk sedikit ke belakang, biar sepatunya tidak terlihat bertumpuk
+    back_near = 3 if swing == 0 and lift_near > lift_far else 0
+    back_far = 3 if swing == 0 and lift_far > lift_near else 0
+    out = Image.alpha_composite(leg(-swing + back_far, lift_far, 0.72), leg(swing + back_near, lift_near, 1.0))
     torso = only(side, (0, 0, 24, HIP + 1))
     return Image.alpha_composite(out, frame([(torso, -lean, bob)]))
 
@@ -100,7 +104,7 @@ def down_up(img, mode, i):
 def left_side(mode, i):
     if mode == "idle":
         return frame([(side, 0, 0)])
-    reach, up, lean = (5, 2, 0) if mode == "walk" else (8, 4, 2)
+    reach, up, lean = (4, 1, 0) if mode == "walk" else (7, 3, 2)
     swing = round(reach * [-1, -0.6, 0, 0.6, 1, 0.6, 0, -0.6][i])
     near = up if i == 2 else (up // 2 if i in (1, 3) else 0)
     far = up if i == 6 else (up // 2 if i in (5, 7) else 0)
