@@ -270,6 +270,18 @@ bubble(lambda d: (d.polygon([(8, 2), (9, 5), (12, 6), (9, 7), (8, 10), (6, 7), (
 bubble(lambda d: (d.rectangle((7, 2, 8, 7), fill=RED), d.rectangle((7, 9, 8, 10), fill=RED)), "shock")
 bubble(lambda d: [d.rectangle((x, 6, x + 1, 7), fill=OUT) for x in (4, 7, 10)], "think")
 
+def log_h():
+    img, d = new(32, 14)
+    d.rounded_rectangle((1, 3, 30, 11), radius=4, fill=(132, 90, 56, 255))
+    d.line((4, 5, 24, 5), fill=(166, 118, 74, 255))
+    d.line((6, 9, 27, 9), fill=(100, 66, 44, 255))
+    d.ellipse((24, 3, 30, 11), fill=(196, 154, 104, 255))
+    d.ellipse((26, 5, 28, 9), fill=(150, 108, 70, 255))
+    return outline(img)
+
+log_h().save(SPR / "log_h.png")
+log_h().rotate(90, expand=True).save(SPR / "log_v.png")
+
 RATE = 22050
 
 def save(name, samples):
@@ -296,6 +308,7 @@ save("huhh", voice(0.75, 250, 120, 0.6, breath=0.22))
 save("hyahh", voice(0.12, 240, 280, 0.45, breath=0.25) + voice(0.42, 310, 480, 0.75, breath=0.08))
 save("hmm", voice(0.55, 170, 190, 0.45, shape=(1.0, 0.25)))
 save("hah", voice(0.3, 420, 300, 0.6, breath=0.3))
+save("jump", voice(0.16, 260, 520, 0.6, breath=0.2))
 save("pickup", voice(0.06, 520, 620, 0.4, shape=(1.0,)) + voice(0.09, 780, 900, 0.4, shape=(1.0,)))
 save("build", [s for f in (330, 415, 494, 660) for s in voice(0.14, f, f, 0.5, shape=(1.0, 0.3))])
 

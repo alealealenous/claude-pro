@@ -22,6 +22,8 @@ var state := "intro"  # intro, gather, built, night, done
 
 var _items: Array[Sprite2D] = []
 var _solids: Array[Vector2] = []
+var _logs: Array[Rect2] = []  # rintangan yang bisa dilompati
+var _jumping := false
 var _seen := {}
 var _after_dialog := Callable()
 var _facing := 0
@@ -84,6 +86,12 @@ func _build_props() -> void:
 	for p in [Vector2(70, 130), Vector2(150, 90), Vector2(240, 110), Vector2(430, 100), Vector2(520, 140), Vector2(590, 90), Vector2(40, 220), Vector2(600, 240), Vector2(330, 70)]:
 		_prop("palm", p)
 		_solids.append(p)
+	for p in [Vector2(290, 236), Vector2(130, 215), Vector2(450, 262)]:
+		_prop("log_h", p)
+		_logs.append(Rect2(p.x - 16, p.y - 9, 32, 9))
+	for p in [Vector2(232, 180), Vector2(430, 155)]:
+		_prop("log_v", p)
+		_logs.append(Rect2(p.x - 6, p.y - 28, 12, 28))
 	_prop("wreck", Vector2(230, 300))
 	_solids.append(Vector2(230, 298))
 	tent.texture = _tex("tent_spot")
@@ -239,11 +247,46 @@ func _nearest_item() -> Sprite2D:
 func _near_tent() -> bool:
 	return leo.position.distance_to(TENT_POS) < 40
 
-func _on_touch(on_button: bool) -> void:
+func _on_touch(button: String) -> void:
 	if dialog.active:
 		dialog.advance()
-	elif on_button:
+	elif button == "a":
 		_on_action()
+	elif button == "b":
+		_try_jump()
+
+func _forward() -> Vector2:
+	return [Vector2.DOWN, Vector2.UP, Vector2.LEFT, Vector2.RIGHT][_facing]
+
+## Titik mendarat kalau ada batang kayu di depan, atau Vector2.INF kalau tidak ada.
+func _jump_target() -> Vector2:
+	var dir := _forward()
+	for d in range(2, 25, 2):
+		for log_rect in _logs:
+			if log_rect.has_point(leo.position + dir * d):
+				for far in range(d + 2, d + 50, 2):
+					var land: Vector2 = leo.position + dir * far
+					if not log_rect.grow(5).has_point(land):
+						return Vector2.INF if _blocked(land) else land
+	return Vector2.INF
+
+func _try_jump() -> void:
+	if state != "gather" or _jumping:
+		return
+	var land := _jump_target()
+	if land == Vector2.INF:
+		return
+	_jumping = true
+	_sound("jump")
+	leo.frame = _facing * COLS + 8  # pose lari
+	var start := leo.position
+	var arc := func(t: float) -> void:
+		leo.position = start.lerp(land, t)
+		leo.offset.y = -32.0 - sin(t * PI) * 30.0
+	var tween := create_tween()
+	tween.tween_method(arc, 0.0, 1.0, 0.38)
+	await tween.finished
+	_jumping = false
 
 func _on_action() -> void:
 	if dialog.active:
@@ -251,7 +294,7 @@ func _on_action() -> void:
 	if state == "done":
 		get_tree().reload_current_scene()
 		return
-	if state != "gather":
+	if state != "gather" or _jumping:
 		return
 	var item := _nearest_item()
 	if item:
@@ -307,6 +350,8 @@ func _finish() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_SHIFT, KEY_K] and not dialog.active:
+			_try_jump()
 		if event.keycode in [KEY_E, KEY_SPACE, KEY_ENTER]:
 			if dialog.active:
 				dialog.advance()
@@ -320,9 +365,14 @@ func _blocked(pos: Vector2) -> bool:
 		var wide := 22.0 if s.distance_to(TENT_POS) < 10 else 9.0
 		if absf(pos.x - s.x) < wide and absf(pos.y - s.y) < 7:
 			return true
+	for log_rect in _logs:
+		if log_rect.grow(3).has_point(pos):
+			return true
 	return false
 
 func _process(delta: float) -> void:
+	if _jumping:
+		return
 	if state != "gather" or dialog.active:
 		if leo.hframes == COLS:
 			leo.frame = _facing * COLS
@@ -331,10 +381,9 @@ func _process(delta: float) -> void:
 	var keys := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
-	var running := dir.length() > 0.92  # joystick didorong penuh
+	var running := touch.b_held or Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)
 	if keys != Vector2.ZERO:
 		dir = keys.normalized()
-		running = Input.is_physical_key_pressed(KEY_SHIFT)
 	var moved := 0.0
 	if dir != Vector2.ZERO:
 		var step := dir.normalized() * (RUN_SPEED if running else WALK_SPEED) * delta
@@ -360,4 +409,6 @@ func _process(delta: float) -> void:
 		hint.text = "A / Spasi: ambil %s" % LABEL[item.get_meta("kind")].to_lower()
 	elif _near_tent():
 		hint.text = "A / Spasi: bangun tenda"
-	hint.visible = item != null or _near_tent()
+	elif _jump_target() != Vector2.INF:
+		hint.text = "B / Shift: lompat"
+	hint.visible = item != null or _near_tent() or _jump_target() != Vector2.INF
