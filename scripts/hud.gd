@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Badge ikon di layar, plus menu pop-up (Leo, Tas, Mission). Game berhenti selama menu terbuka.
 
 const ICONS := ["wood", "stone", "leaf", "shell", "paper", "worm", "tent", "fire", "food", "letter", "crab", "friend",
-	"bag", "list", "close", "sun", "cloud", "rain", "snow", "spring", "summer", "autumn", "winter", "star", "heart", "no", "calendar", "sleep", "knife", "axe", "rod", "bamboo", "vine", "fish", "zoom_in", "zoom_out"]
+	"bag", "list", "close", "sun", "cloud", "rain", "snow", "spring", "summer", "autumn", "winter", "star", "heart", "no", "calendar", "sleep", "knife", "axe", "rod", "bamboo", "vine", "fish", "zoom_in", "zoom_out", "village", "teach", "fishmom", "roof"]
 const WEATHER_ICON := {"clear": "sun", "cloudy": "cloud", "rain": "rain", "snow": "snow"}
 const SEASON_ICON := ["spring", "summer", "autumn", "winter"]
 const PANEL := Rect2(100, 62, 440, 262)
@@ -117,7 +117,7 @@ func _slot_rect(i: int) -> Rect2:
 	return Rect2(PANEL.position + Vector2(24 + (i % 7) * 57, 26 + int(i / 7.0) * 74), Vector2(50, 64))
 
 func _mission_rect(i: int) -> Rect2:
-	return Rect2(PANEL.position + Vector2(18 + (i % 2) * 206, 18 + int(i / 2.0) * 47), Vector2(198, 40))
+	return Rect2(PANEL.position + Vector2(18 + (i % 2) * 206, 8 + int(i / 2.0) * 36), Vector2(198, 33))
 
 ## Buka keterangan barang atau mission yang diketuk.
 func _open_card(pos: Vector2) -> void:
@@ -130,7 +130,7 @@ func _open_card(pos: Vector2) -> void:
 				detail = [kind, game.Missions.ITEM_NAME[kind], game.Missions.ITEM_DESC[kind], status]
 	elif tab == 2:
 		var ids: Array = game.active + game.done
-		for i in mini(ids.size(), 10):
+		for i in mini(ids.size(), 14):
 			var id: String = ids[i]
 			if not _mission_rect(i).has_point(pos):
 				continue
@@ -141,7 +141,7 @@ func _open_card(pos: Vector2) -> void:
 				for kind in mission.need:
 					parts.append("%s %d/%d" % [game.Missions.LABEL[kind], mini(game.inventory[kind], mission.need[kind]), mission.need[kind]])
 				status += "  -  " + ", ".join(parts)
-			detail = [id, mission.title, game.Missions.DESC[id], status]
+			detail = ["village" if id == "meet" else id, mission.title, game.Missions.DESC[id], status]
 
 func _draw_detail() -> void:
 	var rect := PANEL.grow(-18)
@@ -300,12 +300,12 @@ func _draw_bag() -> void:
 
 func _draw_missions() -> void:
 	var ids: Array = game.active + game.done
-	for i in mini(ids.size(), 10):
+	for i in mini(ids.size(), 14):
 		var id: String = ids[i]
 		var rect := _mission_rect(i)
 		var finished: bool = id in game.done
 		_box(rect, Color("bfe08a") if finished else PAPER_DARK, EDGE, 2, 6)
-		_icon(id, rect.position + Vector2(6, 4))
-		_text(game.Missions.LIST[id].title, rect.position + Vector2(44, 25), 13)
+		_icon("village" if id == "meet" else id, rect.position + Vector2(6, 1), 30)
+		_text(game.Missions.LIST[id].title, rect.position + Vector2(44, 21), 13)
 		if finished:
-			_icon("star", rect.position + Vector2(172, 10), 20)
+			_icon("star", rect.position + Vector2(172, 7), 18)

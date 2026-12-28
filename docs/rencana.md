@@ -17,6 +17,7 @@ ada nama pulau dan perintah untuk menggali. Isinya catatan orang pertama yang da
 |---|---|
 | 1 (sudah jadi) | Pisau batu, kapak, pancing. Tidur, rekap malam, jurnal dan debat |
 | 2 | Duel isi kepala: pilih jawaban untuk membantah suara yang meremehkan |
+| sudah jadi | Isi kepala menyela saat main. Keluarga di tengah pulau (Karu, Sani, Nilo): belum pernah sekolah, jago hidup di alam |
 | 3 | Kebun kecil sesuai musim. Memasak ikan |
 | 4 | Badai bisa merusak tenda, Leo belajar membuat yang lebih kuat. Upgrade sampai rumah pohon |
 | 5 | **Orang kedua terdampar** (prioritas cerita): ujian pertama Leo memimpin |

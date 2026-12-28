@@ -173,3 +173,51 @@ const FIRST_FISH := [
 	["leo", "DAPET! Gue dapet ikan!", "happy"],
 	["mind", "...Gede juga.", ""],
 ]
+
+# ---- keluarga di tengah pulau ----
+const VILLAGE_FOUND := [
+	["leo", "Jalan setapaknya panjang banget... eh. Itu asap?!", "shock"],
+	["karu", "HEH! Siapa?! Kamu... orang?", ""],
+	["leo", "Santai, Pak! Saya cuma kesasar. Kapal saya pecah.", "shock"],
+	["sani", "Kapal... itu apa, Pak?", ""],
+	["karu", "Nggak tau. Dari dulu di sini cuma kita bertiga.", ""],
+	["nilo", "Bajunya aneh! Kamu jatuh dari langit, ya?", ""],
+	["mind", "Liat. Mereka juga bingung liat lo.", ""],
+	["choice", [
+		{"text": "Saya Leo. Boleh kenalan?", "confidence": 5, "then": [["karu", "Leo... Saya Karu. Ini Sani, itu Nilo.", ""]]},
+		{"text": "Maaf ganggu... saya pergi aja.", "confidence": 0, "then": [["sani", "Eh, jangan! Makan dulu. Kamu kurus.", ""], ["karu", "Saya Karu. Ini Sani, itu Nilo.", ""]]},
+	]],
+	["leo", "Mereka nggak pernah sekolah, nggak kenal tulisan... tapi bisa hidup di sini.", "think"],
+	["leo", "Mungkin gue bisa bantu. Sambil belajar juga dari mereka.", "happy"],
+]
+
+const TEACH_DONE := [
+	["nilo", "Kak, coret-coret di kertasmu itu apa?", ""],
+	["leo", "Ini huruf. Mau bisa nulis nama sendiri?", "happy"],
+	["mind", "Lo? Ngajarin orang? Ngaco.", ""],
+	["choice", [
+		{"text": "Pelan-pelan. Mulai dari N.", "confidence": 6, "then": [["nilo", "N... I... L... O. ITU AKU?!", ""], ["leo", "Itu kamu!", "happy"]]},
+		{"text": "Nih, hafalin semua huruf!", "confidence": 1, "then": [["nilo", "Pusing, Kak...", ""], ["leo", "Eh, maaf. Satu-satu, deh. N dulu.", "think"], ["nilo", "N... I... L... O. Itu aku?!", ""]]},
+	]],
+	["sani", "Anak saya... bisa gambar namanya...", ""],
+	["mind", "...Oke. Itu keren.", ""],
+]
+
+const FISHMOM_DONE := [
+	["sani", "Ikan sebanyak ini? Kamu yang tangkap?", ""],
+	["leo", "Pake pancing bikinan sendiri, Bu.", "happy"],
+	["sani", "Pancing... ajari bapaknya Nilo, ya. Dia pakai tangan terus.", ""],
+]
+
+const ROOF_DONE := [
+	["karu", "Atapnya nggak bocor lagi. Kamu... bisa diandalkan.", ""],
+	["leo", "...Bisa diandalkan?", "shock"],
+	["leo", "Baru kali ini ada yang ngomong gitu ke gue.", "sad"],
+	["mind", "Jangan nangis. Malu.", ""],
+]
+
+const CHATTER := {
+	"karu": [["karu", "Bintang yang itu muncul, berarti mau ujan. Bapak saya yang ajari.", ""]],
+	"sani": [["sani", "Daun yang pahit itu buat obat. Jangan dimakan banyak-banyak.", ""]],
+	"nilo": [["nilo", "Kak Leo! Aku udah nulis N di pasir, seratus kali!", ""]],
+}

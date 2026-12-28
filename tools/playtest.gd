@@ -72,16 +72,18 @@ func _cut(kind: String, amount: int) -> void:
 			game.leo.position = plant.position + Vector2(0, 14)
 			_check(not game._blocked(game.leo.position), "%s tidak bisa didekati di %s" % [kind, plant.position])
 			for press in 4:
-				if not plant.visible or game.state != "play":
+				if not plant.visible:
 					break
 				game._on_action()
+				if game.state != "play":  # ayam liar di dekat situ diberi makan dulu
+					await _settle()
 	_check(game.inventory[kind] >= amount, "hasil potong %s kurang" % kind)
 
 func _finish(id: String) -> void:
 	var m: Dictionary = game.Missions.LIST[id]
 	for kind in m.need:
 		if kind in ["bamboo", "vine"]:
-			_cut(kind, m.need[kind])
+			await _cut(kind, m.need[kind])
 		else:
 			_collect(kind, m.need[kind])
 	game.leo.position = game._place_position(m.at) + Vector2(0, 26)
@@ -169,7 +171,7 @@ func _run() -> void:
 	await _finish("knife")
 	await _finish("axe")
 	var wood_before: int = game.inventory.wood
-	_cut("wood", wood_before + 3)
+	await _cut("wood", wood_before + 3)
 	await _finish("rod")
 	game.leo.position = Vector2(640, game.SHORE_Y - 4)
 	_check(game._can_fish(), "tidak bisa mancing di tepi air")
@@ -251,6 +253,56 @@ func _run() -> void:
 	_check(game.sky.season == 2 and game.animals.is_tame(game.animals.list[0]), "musim atau hewan tidak kembali")
 	_check(game.state == "play" and game.leo.position == Vector2(600, 320), "posisi tidak kembali")
 	_check(game.tent.texture.resource_path.ends_with("tent.png") and game.fire.hframes == 2, "camp tidak kembali")
+	# isi kepala menyela dan bisa dijawab, game tetap jalan
+	game.state = "play"
+	game.whisper.stop()
+	game.whisper._cooldown = 0.0
+	var sure: int = game.confidence
+	game.confidence = 50
+	game._mind("idle")
+	_check(game.whisper.active and game.state == "play", "isi kepala tidak menyela")
+	await _wait(1.5)
+	await _shot("selaan")
+	var tap := InputEventScreenTouch.new()
+	tap.position = game.whisper.button(0).get_center() + game.whisper.offset
+	tap.pressed = true
+	game.whisper._input(tap)
+	_check(game.confidence == 52, "jawaban selaan tidak dihitung")
+	game.confidence = sure
+	game.whisper.stop()
+	# desa di tengah pulau
+	game.leo.position = Vector2(576, game.GATE_Y)
+	game._enter_village()
+	for i in 80:
+		await _wait(0.1)
+		if game.dialog.active:
+			break
+	await _shot("ketemu")
+	await _settle()
+	await _wait(1.5)
+	await _settle()
+	_check("meet" in game.done and "teach" in game.active and game._in_village(), "desa tidak ditemukan")
+	game.leo.position = Vector2(2448, 280)
+	await _wait(1.0)
+	await _shot("desa")
+	for pair in [["teach", "nilo"], ["fishmom", "sani"], ["roof", "karu"]]:
+		var spot: Vector2 = game.VILLAGERS[pair[1]] + Vector2(0, 18)
+		_check(not game._blocked(spot), "warga tidak bisa didekati: " + pair[1])
+		game.leo.position = spot
+		for kind in game.Missions.LIST[pair[0]].need:
+			game.inventory[kind] = game.Missions.LIST[pair[0]].need[kind]
+		game._on_action()
+		await _wait(1.0)
+		await _settle()
+		_check(pair[0] in game.done, "mission desa tidak selesai: " + pair[0])
+	_touch_hud(game.hud.menu_button.get_center())
+	_touch_hud(game.hud._tab_rect(2).get_center())
+	_check(game.hud._mission_rect(game.active.size() + game.done.size() - 1).end.y <= game.hud.PANEL.end.y, "daftar mission meluap")
+	await _shot("missions")
+	_touch_hud(game.hud.CLOSE.get_center())
+	game._travel(Vector2(576, game.GATE_Y + 26))
+	await _wait(1.3)
+	_check(not game._in_village() and game.camera.limit_left == 0, "tidak bisa pulang dari desa")
 	# zoom lewat tombol
 	game.state = "play"
 	var level: int = game.zoom_level

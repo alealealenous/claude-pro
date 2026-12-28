@@ -780,3 +780,53 @@ icon("zoom_in", lambda d: lens(d, True))
 icon("zoom_out", lambda d: lens(d, False))
 song("music_title", 0.72, [(3, 7, 10), (-2, 2, 5), (-4, 0, 3), (-2, 2, 5)],
      [(0, 22, 2), (2, 19, 1), (3, 17, 1), (4, 14, 3), (8, 15, 2), (10, 19, 1), (11, 22, 1), (12, 26, 3)], lead_vol=0.26, decay=1.3)
+
+# ---- keluarga di tengah pulau ----
+def villager(name, cloth, cloth_sh, hair, extra=None):
+    img = leo("down", "idle")
+    swap = {JACKET: cloth, JACKET_SH: cloth_sh, JACKET_HI: cloth, NEON: (170, 140, 80, 255), SHIRT: cloth_sh, SHIRT_SH: cloth_sh,
+            HAIR: hair[0], HAIR_HI: hair[1], HAIR_MID: hair[0], HAIR_SH: hair[2], SHOE: (150, 108, 74, 255),
+            SKIN: (190, 134, 92, 255), SKIN_HI: (212, 158, 112, 255), SKIN_SH: (160, 108, 74, 255), PANTS: (126, 100, 66, 255), PANTS_SH: (98, 76, 50, 255)}
+    px = img.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            if px[x, y] in swap:
+                px[x, y] = swap[px[x, y]]
+    if extra:
+        extra(ImageDraw.Draw(img))
+    img.save(SPR / (name + ".png"))
+
+def beard(d):
+    d.polygon([(16, 35), (20, 38), (28, 38), (32, 35), (29, 43), (24, 45), (19, 43)], fill=(84, 74, 70, 255))
+
+def long_hair(d):
+    for x0 in (6, 35):
+        d.rectangle((x0, 22, x0 + 6, 46), fill=(46, 30, 28, 255), outline=OUT)
+    d.ellipse((19, 0, 29, 9), fill=(46, 30, 28, 255), outline=OUT)
+
+villager("karu", (158, 122, 80, 255), (122, 92, 60, 255), ((70, 62, 60, 255), (128, 120, 116, 255), (50, 44, 44, 255)), beard)
+villager("sani", (176, 92, 78, 255), (136, 68, 60, 255), ((46, 30, 28, 255), (90, 60, 50, 255), (34, 22, 22, 255)), long_hair)
+villager("nilo", (110, 150, 92, 255), (82, 116, 70, 255), ((40, 26, 24, 255), (84, 56, 44, 255), (30, 20, 20, 255)))
+
+def hut(d):
+    d.rectangle((8, 26, 55, 52), fill=(150, 108, 70, 255), outline=OUT)
+    for x in range(14, 55, 7):
+        d.line((x, 27, x, 51), fill=(120, 84, 56, 255))
+    d.rectangle((26, 34, 38, 52), fill=(60, 36, 34, 255), outline=OUT)
+    d.polygon([(0, 30), (32, 2), (63, 30)], fill=(196, 164, 92, 255), outline=OUT)
+    for k in range(1, 6):
+        d.line((32, 4, k * 11 - 2, 29), fill=(164, 132, 70, 255))
+
+small("hut", 64, 54, hut)
+
+def patch(d):
+    d.rectangle((1, 2, 46, 25), fill=(120, 84, 56, 255))
+    for y in (7, 15, 23):
+        for x in range(6, 46, 9):
+            d.ellipse((x - 2, y - 4, x + 2, y), fill=(110, 170, 84, 255))
+
+small("patch", 48, 28, patch)
+icon("village", lambda d: (d.rectangle((4, 8, 11, 14), fill=BROWN), d.polygon([(1, 8), (8, 2), (15, 8)], fill=(196, 164, 92, 255)), d.rectangle((7, 10, 9, 14), fill=OUT)))
+icon("teach", lambda d: (d.rectangle((2, 3, 13, 12), fill=CREAM), d.line((5, 10, 7, 5), fill=OUT), d.line((7, 5, 9, 10), fill=OUT), d.line((6, 8, 8, 8), fill=OUT)))
+icon("fishmom", lambda d: (d.ellipse((2, 5, 11, 11), fill=(110, 170, 220, 255)), d.polygon([(10, 8), (14, 4), (14, 12)], fill=(90, 140, 200, 255)), d.point((4, 7), fill=OUT)))
+icon("roof", lambda d: (d.polygon([(1, 10), (8, 2), (15, 10)], fill=(196, 164, 92, 255)), d.line((4, 9, 8, 4), fill=BROWN), d.line((8, 4, 12, 9), fill=BROWN), d.rectangle((4, 11, 11, 13), fill=BROWN)))

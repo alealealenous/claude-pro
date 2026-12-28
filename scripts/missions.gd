@@ -12,11 +12,15 @@ const LIST := {
 	"knife": {"title": "Pisau batu", "optional": false, "need": {"stone": 3, "wood": 2, "leaf": 2}, "at": "bench"},
 	"axe": {"title": "Kapak pertama", "optional": false, "need": {"stone": 4, "wood": 3, "vine": 3}, "at": "bench"},
 	"rod": {"title": "Pancing bambu", "optional": false, "need": {"bamboo": 3, "vine": 2}, "at": "bench"},
+	"meet": {"title": "Asap di hutan", "optional": true, "need": {}, "at": ""},
+	"teach": {"title": "Ajari Nilo nulis", "optional": true, "need": {}, "at": "nilo"},
+	"fishmom": {"title": "Lauk buat Bu Sani", "optional": true, "need": {"fish": 3}, "at": "sani"},
+	"roof": {"title": "Atap bocor", "optional": true, "need": {"wood": 6, "leaf": 4}, "at": "karu"},
 	"crab": {"title": "Tetangga bercapit", "optional": true, "need": {"shell": 2}, "at": "crab"},
 }
 
 const LABEL := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun", "shell": "Kerang", "paper": "Sobekan", "worm": "Cacing", "bamboo": "Bambu", "vine": "Rambat", "fish": "Ikan"}
-const PLACE := {"tent": "bangun tenda", "fire": "di api unggun", "crab": "taruh di lubang"}
+const PLACE := {"tent": "bangun tenda", "fire": "di api unggun", "crab": "taruh di lubang", "nilo": "temui Nilo", "sani": "kasih ke Bu Sani", "karu": "bantu Pak Karu"}
 
 const ITEM_NAME := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun", "shell": "Kerang", "paper": "Sobekan surat", "worm": "Cacing", "bamboo": "Bambu", "vine": "Tanaman rambat", "fish": "Ikan", "knife": "Pisau batu", "axe": "Kapak batu", "rod": "Pancing bambu"}
 const ITEM_DESC := {
@@ -35,6 +39,10 @@ const ITEM_DESC := {
 }
 const TOOLS := ["knife", "axe", "rod"]
 const DESC := {
+	"meet": "Ternyata Leo nggak sendirian. Ada satu keluarga yang hidup terpencil di tengah pulau.",
+	"teach": "Nilo belum pernah kenal huruf. Temui dia di desa dan ajari nulis namanya.",
+	"fishmom": "Bawakan 3 ikan buat Bu Sani di desa.",
+	"roof": "Atap pondok Pak Karu bocor. Butuh kayu dan daun.",
 	"knife": "Batu diasah, diikat daun ke gagang kayu. Rakit di meja kerja. Bisa motong bambu dan tanaman rambat.",
 	"axe": "Lebih berat dari pisau. Rakit di meja kerja. Bisa nebang tunggul, dapat kayu banyak.",
 	"rod": "Bambu lentur dan serat rambat. Rakit di meja kerja. Berdiri di tepi air, tekan A, tarik saat ada tanda seru.",

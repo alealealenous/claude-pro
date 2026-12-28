@@ -14,6 +14,7 @@ const Animals := preload("res://scripts/animals.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Music := preload("res://scripts/music.gd")
 const Night := preload("res://scripts/night.gd")
+const Whisper := preload("res://scripts/whisper.gd")
 const Screen := preload("res://scripts/screen.gd")
 const Interior := preload("res://scripts/interior.gd")
 const AUTOSAVE := 4.0
@@ -35,6 +36,10 @@ const TENT_POS := Vector2(576, 258)  # di rumput, aman dari ombak
 const FIRE_POS := Vector2(644, 276)
 const CRAB_POS := Vector2(760, 530)
 const BENCH_POS := Vector2(512, 274)
+# desa keluarga: daerah terpisah, dicapai lewat jalan setapak setelah punya kapak
+const VILLAGE := Rect2(2000, 0, 896, 480)
+const VILLAGE_ENTRY := Vector2(2448, 400)
+const VILLAGERS := {"karu": Vector2(2330, 196), "sani": Vector2(2566, 204), "nilo": Vector2(2450, 300)}
 # sumber bahan yang butuh alat: [jenis, alat, hasil, jumlah, posisi]
 const HARVEST := [
 	["bamboo", "knife", "bamboo", 1, [Vector2(380, 238), Vector2(440, 268), Vector2(780, 236), Vector2(866, 266), Vector2(250, 248)]],
@@ -83,6 +88,9 @@ var shade := ColorRect.new()
 var hud := Hud.new()
 var music := Music.new()
 var night := Night.new()
+var whisper := Whisper.new()
+var _idle := 0.0
+var _night_day := 0
 var stats := {"items": 0, "digs": 0, "feeds": 0, "confidence_start": 5}
 var interior := Interior.new()
 var sfx := AudioStreamPlayer.new()
@@ -108,11 +116,13 @@ func _ready() -> void:
 	add_child(surf)
 	add_child(world)
 	_build_props()
+	_build_village()
 	_build_leo()
 	_build_ui()
 	add_child(sfx)
 	add_child(music)
 	dialog.picked.connect(_boost)
+	whisper.answered.connect(_boost)
 	steps.volume_db = -4
 	add_child(steps)
 	wildlife.world = world
@@ -130,6 +140,9 @@ func _ready() -> void:
 	animals.met.connect(func() -> void: _met_animal = true)
 	add_child(sky)
 	sky.season_changed.connect(_on_season)
+	sky.weather_changed.connect(func(weather: String) -> void:
+		if weather == "rain":
+			_mind("rain"))
 	sky.day_changed.connect(func(day: int) -> void:
 		hud.toast("calendar", str(day))
 		save_game())
@@ -202,8 +215,12 @@ func _load_game() -> void:
 	leo.position = Vector2(float(data.get("x", START.x)), float(data.get("y", START.y)))
 	if _blocked(leo.position):
 		leo.position = START
+	_set_area()
 	animals.restore(data.get("animals", []))
 	state = "play"
+	if "meet" in done:
+		for next in ["teach", "fishmom", "roof"]:
+			start_mission(next)
 	# kalau halaman ditutup di tengah adegan, lanjutkan rantai mission-nya
 	if "tent" in done:
 		start_mission("fire")
@@ -383,10 +400,101 @@ func _build_ui() -> void:
 		state = "play"
 		hud.hint = [])
 	add_child(night)
+	add_child(whisper)
 	add_child(dialog)
 	add_child(touch)
 	hud.game = self
 	add_child(hud)
+
+func _build_village() -> void:
+	var origin := VILLAGE.position
+	for x in int(VILLAGE.size.x / 16):
+		for y in int(VILLAGE.size.y / 16):
+			var path: bool = x in [27, 28] and y > 14 or Vector2(x - 28, (y - 15) * 1.5).length() < 9
+			var kind := "jungle" if y < 7 or x < 3 or x > 52 else ("sand" if path else "grass")
+			var t := Sprite2D.new()
+			t.texture = _tex(kind)
+			t.centered = false
+			t.position = origin + Vector2(x, y) * 16
+			ground.add_child(t)
+			if kind in _ground_tiles:
+				_ground_tiles[kind].append(t)
+	for i in 150:
+		var p := origin + Vector2(randf_range(0, VILLAGE.size.x), randf_range(20, 116))
+		_prop("palm" if i % 3 == 0 else "bush", p)
+	for i in 70:
+		var side := randf_range(0, 46) if i % 2 == 0 else randf_range(VILLAGE.size.x - 46, VILLAGE.size.x)
+		_prop("palm" if i % 3 == 0 else "bush", origin + Vector2(side, randf_range(130, 470)))
+	for i in 90:
+		var p := origin + Vector2(randf_range(60, VILLAGE.size.x - 60), randf_range(150, 460))
+		if absf(p.x - VILLAGE_ENTRY.x) > 150 or p.y < 170:
+			_prop(["tuft", "flower", "tuft"][i % 3], p)
+	for p in [Vector2(2300, 172), Vector2(2596, 176)]:
+		_prop("hut", p)
+		for dx in [-22, -8, 8, 22]:
+			_solids.append(p + Vector2(dx, -4))
+	_prop("patch", Vector2(2230, 320))
+	_prop("patch", Vector2(2290, 320))
+	var flame := _prop("fire", Vector2(2448, 232))
+	flame.hframes = 2
+	flame.offset = Vector2(0, -10)
+	_solids.append(flame.position)
+	for id in VILLAGERS:
+		var person := _prop(id, VILLAGERS[id])
+		person.offset = Vector2(0, -32)
+		person.scale = Vector2.ONE * (0.38 if id == "nilo" else 0.5)
+		_solids.append(VILLAGERS[id])
+
+func _in_village() -> bool:
+	return leo.position.x >= VILLAGE.position.x
+
+## Batas kamera mengikuti daerah tempat Leo berada.
+func _set_area() -> void:
+	var area := VILLAGE if _in_village() else Rect2(0, 0, MAP.x * 16, MAP.y * 16)
+	camera.limit_left = int(area.position.x)
+	camera.limit_top = int(area.position.y)
+	camera.limit_right = int(area.end.x)
+	camera.limit_bottom = int(area.end.y)
+	camera.reset_smoothing()
+
+## Pindah daerah dengan layar menggelap sebentar.
+func _travel(to: Vector2) -> void:
+	state = "scene"
+	touch.release()
+	var fade := CanvasLayer.new()
+	fade.layer = 9
+	var dark := ColorRect.new()
+	dark.color = Color(0, 0, 0, 0)
+	dark.size = Screen.size(self)
+	fade.add_child(dark)
+	add_child(fade)
+	await create_tween().tween_property(dark, "color:a", 1.0, 0.5).finished
+	leo.position = to
+	_velocity = Vector2.ZERO
+	_set_area()
+	await create_tween().tween_property(dark, "color:a", 0.0, 0.5).finished
+	fade.queue_free()
+	state = "play"
+	save_game()
+
+func _enter_village() -> void:
+	await _travel(VILLAGE_ENTRY)
+	if "meet" in done:
+		return
+	await _say(Story.VILLAGE_FOUND)
+	active.append("meet")
+	_complete("meet")
+
+func _near_villager() -> String:
+	for id in VILLAGERS:
+		if leo.position.distance_to(VILLAGERS[id]) < 36:
+			return id
+	return ""
+
+## Isi kepala menyela, hanya saat sedang bermain.
+func _mind(kind: String) -> void:
+	if state == "play" and "tent" in done:
+		whisper.interrupt(kind)
 
 func _sound(name: String) -> void:
 	sfx.stream = load("res://assets/sounds/%s.wav" % name)
@@ -448,7 +556,7 @@ func _nearest(list: Array[Sprite2D]) -> Sprite2D:
 	return null
 
 func _place_position(place: String) -> Vector2:
-	return {"tent": TENT_POS, "fire": FIRE_POS, "crab": CRAB_POS, "bench": BENCH_POS}[place]
+	return VILLAGERS[place] if place in VILLAGERS else {"tent": TENT_POS, "fire": FIRE_POS, "crab": CRAB_POS, "bench": BENCH_POS}[place]
 
 ## Mission aktif yang tempat penyelesaiannya ada di dekat Leo. Yang bahannya cukup didahulukan.
 func _mission_here() -> String:
@@ -532,6 +640,9 @@ func _on_action() -> void:
 		_cast()
 	elif id == "" and _at_tent_door():
 		_enter_tent()
+	elif id == "" and _near_villager() != "":
+		await _say(Story.CHATTER[_near_villager()])
+		state = "play"
 	elif id != "":
 		if _ready_for(id):
 			_complete(id)
@@ -603,6 +714,7 @@ func _harvest(plant: Sprite2D) -> void:
 	var tool: String = plant.get_meta("tool")
 	if not tool in done:
 		_float_icon(tool, "?", plant.position)
+		_mind("tool")
 		return
 	var kind: String = plant.get_meta("gives")
 	var amount: int = plant.get_meta("amount")
@@ -611,7 +723,7 @@ func _harvest(plant: Sprite2D) -> void:
 	_sound("chop")
 	_float_icon(kind, "+%d" % amount, plant.position)
 	plant.visible = false
-	get_tree().create_timer(RESPAWN * 2).timeout.connect(func() -> void: plant.visible = true)
+	get_tree().create_timer(RESPAWN * 2).timeout.connect(plant.show)
 	save_game()
 
 func _can_fish() -> bool:
@@ -631,6 +743,7 @@ func _reel() -> void:
 	_stop_fishing()
 	if not caught:
 		_float_icon("no", "", leo.position)
+		_mind("fish")
 		return
 	inventory.fish += 1
 	stats["items"] += 1
@@ -658,12 +771,15 @@ func _update_fishing(delta: float) -> void:
 	else:
 		_stop_fishing()
 		_float_icon("no", "", leo.position)
+		_mind("fish")
 
 func _pick(item: Sprite2D) -> void:
 	var kind: String = item.get_meta("kind")
 	var spot := item.position
 	inventory[kind] += 1
 	stats["items"] += 1
+	if stats["items"] % 15 == 0:
+		_mind("many")
 	_items.erase(item)
 	item.queue_free()
 	_sound("pickup")
@@ -721,7 +837,7 @@ func _feed(animal: Dictionary) -> void:
 func _dig(worm: Sprite2D) -> void:
 	_sound("step1")
 	worm.visible = false
-	get_tree().create_timer(RESPAWN).timeout.connect(func() -> void: worm.visible = true)
+	get_tree().create_timer(RESPAWN).timeout.connect(worm.show)
 	inventory.worm += 1
 	stats["digs"] += 1
 	_float_icon("worm", "+1", worm.position + Vector2(0, -12))
@@ -782,6 +898,15 @@ func _complete(id: String) -> void:
 			await _say(Story.ROD_START)
 		"rod":
 			await _say(Story.ROD_DONE)
+		"meet":
+			for next in ["teach", "fishmom", "roof"]:
+				start_mission(next)
+		"teach":
+			await _say(Story.TEACH_DONE)
+		"fishmom":
+			await _say(Story.FISHMOM_DONE)
+		"roof":
+			await _say(Story.ROOF_DONE)
 		"letter":
 			await _say(Story.LETTER_DONE)
 		"crab":
@@ -801,10 +926,16 @@ func _check_triggers(dir: Vector2) -> void:
 		await _say(Story.FRIEND_START)
 		state = "play"
 		start_mission("friend")
-	elif leo.position.y < GATE_Y and dir.y < -0.3 and _gate_cooldown <= 0.0:
+	elif not _in_village() and "axe" in done and leo.position.y < GATE_Y + 2 and absf(leo.position.x - 576) < 30 and dir.y < -0.3:
+		_enter_village()
+	elif _in_village() and leo.position.y > VILLAGE.end.y - 14 and dir.y > 0.3:
+		_travel(Vector2(576, GATE_Y + 26))
+	elif not _in_village() and leo.position.y < GATE_Y and dir.y < -0.3 and _gate_cooldown <= 0.0:
 		_gate_cooldown = 3.0
 		var lines: Array = Story.GATE[_gate_count % Story.GATE.size()]
 		_gate_count += 1
+		if "axe" in done:
+			lines = [["leo", "Jalan setapaknya di tengah, tuh. Sekarang gue berani masuk.", "think"]]
 		await _say(lines)
 		leo.position.y = GATE_Y + 6
 		state = "play"
@@ -869,7 +1000,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_try_jump()
 
 func _blocked(pos: Vector2) -> bool:
-	if pos.x < 8 or pos.x > MAP.x * 16 - 8 or pos.y < GATE_Y - 6 or pos.y > SHORE_Y + 4:
+	if pos.x >= VILLAGE.position.x:
+		if not VILLAGE.grow_individual(-52, -126, -52, 0).has_point(pos):
+			return true
+	elif pos.x < 8 or pos.x > MAP.x * 16 - 8 or pos.y < GATE_Y - 6 or pos.y > SHORE_Y + 4:
 		return true
 	for s in _solids:
 		var wide := 22.0 if s.distance_to(TENT_POS) < 10 else 9.0
@@ -881,6 +1015,17 @@ func _blocked(pos: Vector2) -> bool:
 	return false
 
 func _process(delta: float) -> void:
+	if state != "play":
+		whisper.stop()
+		_idle = 0.0
+	else:
+		_idle = 0.0 if touch.direction != Vector2.ZERO or Input.is_anything_pressed() else _idle + delta
+		if _idle > 14.0:
+			_idle = 0.0
+			_mind("idle")
+		elif fmod(sky.elapsed, sky.DAY_SECONDS) > sky.DAY_SECONDS * 0.72 and _night_day != sky.day() and "fire" in done:
+			_night_day = sky.day()
+			_mind("night")
 	_time += delta
 	_gate_cooldown -= delta
 	for worm in _worms:
@@ -971,6 +1116,8 @@ func _update_hint() -> void:
 		hud.hint = ["A", "rod"]
 	elif _at_tent_door():
 		hud.hint = ["A", "tent"]
+	elif _near_villager() != "":
+		hud.hint = ["A", "village"]
 	elif _jump_target() != Vector2.INF:
 		hud.hint = ["B", "wood"]
 	else:

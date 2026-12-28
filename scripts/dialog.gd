@@ -9,6 +9,11 @@ signal finished
 const Screen := preload("res://scripts/screen.gd")
 const CHARS_PER_SEC := 34.0
 const LEO := preload("res://assets/sprites/leo.png")
+const PEOPLE := {
+	"karu": ["Pak Karu", preload("res://assets/sprites/karu.png")],
+	"sani": ["Bu Sani", preload("res://assets/sprites/sani.png")],
+	"nilo": ["Nilo", preload("res://assets/sprites/nilo.png")],
+}
 const CHOICE_DELAY := 0.9  # supaya ketukan beruntun tidak langsung memilih
 
 var active := false
@@ -140,10 +145,10 @@ func _show_line() -> void:
 	_text.visible_characters = 0
 	_shown = 0.0
 	_blipped = 0
-	_name.text = "Isi kepala Leo" if mind else "Leo"
+	_name.text = "Isi kepala Leo" if mind else ("Leo" if line[0] == "leo" else PEOPLE[line[0]][0])
 	_name.add_theme_color_override("font_color", Color("9b8cf0") if mind else Color("ffcf6b"))
 	var atlas := AtlasTexture.new()
-	atlas.atlas = LEO
+	atlas.atlas = PEOPLE[line[0]][1] if line[0] in PEOPLE else LEO
 	atlas.region = Rect2(0, 4, 48, 44)
 	_face.texture = atlas
 	_face.modulate = Color(0.45, 0.38, 0.75) if mind else Color.WHITE
