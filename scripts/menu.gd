@@ -40,8 +40,8 @@ func _text(text: String, y: float, size: int, color := Color.WHITE) -> void:
 
 func _draw_menu() -> void:
 	_pad.draw_rect(Rect2(0, 0, 640, 360), Color(0.05, 0.06, 0.16, 0.6))
-	_text("LEO", 84, 56, Color("ffcf6b"))
-	_text("Pulau Antah Berantah", 116, 22)
+	_text("PROVEN TIDES", 84, 52, Color("ffcf6b"))
+	_text("Buktiin ke diri lo sendiri dulu", 116, 17)
 	if _confirm:
 		_text("Simpanan lama bakal hilang. Yakin?", 156, 15, Color("ff9d8a"))
 	var options := _options()

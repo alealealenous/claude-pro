@@ -9,6 +9,8 @@ const Wildlife := preload("res://scripts/wildlife.gd")
 const Surf := preload("res://scripts/surf.gd")
 const Menu := preload("res://scripts/menu.gd")
 const Save := preload("res://scripts/save.gd")
+const Season := preload("res://scripts/season.gd")
+const Animals := preload("res://scripts/animals.gd")
 const AUTOSAVE := 4.0
 
 const MAP := Vector2i(72, 46)  # dalam tile 16px
@@ -27,7 +29,7 @@ const TENT_POS := Vector2(576, 258)  # di rumput, aman dari ombak
 const FIRE_POS := Vector2(644, 276)
 const CRAB_POS := Vector2(760, 530)
 
-var inventory := {"wood": 0, "stone": 0, "leaf": 0, "shell": 0, "paper": 0}
+var inventory := {"wood": 0, "stone": 0, "leaf": 0, "shell": 0, "paper": 0, "worm": 0}
 var confidence := 5
 var state := "scene"  # "play" = pemain bisa bergerak, "scene" = cerita berjalan
 var active: Array[String] = []
@@ -65,11 +67,19 @@ var sfx := AudioStreamPlayer.new()
 var steps := AudioStreamPlayer.new()
 var surf := Surf.new()
 var menu := Menu.new()
+var sky := Season.new()
+var animals := Animals.new()
+var ground := Node2D.new()
+var hud_season := Label.new()
+var _ground_tiles := {"grass": [], "jungle": []}
+var _pending_season := -1
+var _met_animal := false
 var _save_wait := AUTOSAVE
 
 func _ready() -> void:
 	seed(12)
 	world.y_sort_enabled = true
+	add_child(ground)
 	_build_ground()
 	surf.leo = leo
 	surf.shore_y = SHORE_Y
@@ -89,6 +99,16 @@ func _ready() -> void:
 	wildlife.holes = [CRAB_POS, Vector2(330, 540), Vector2(900, 470), Vector2(180, 450), Vector2(1010, 560)]
 	add_child(wildlife)
 	wildlife.setup()
+	animals.world = world
+	animals.leo = leo
+	animals.blocked = _blocked
+	add_child(animals)
+	animals.setup()
+	animals.met.connect(func() -> void: _met_animal = true)
+	add_child(sky)
+	sky.season_changed.connect(_on_season)
+	sky.weather_changed.connect(func(_w: String) -> void: hud_season.text = sky.label())
+	_apply_season()
 	dialog.line_started.connect(_on_line)
 	dialog.finished.connect(_on_dialog_finished)
 	touch.pressed.connect(_on_touch)
@@ -108,11 +128,30 @@ func _on_menu(choice: String) -> void:
 		Save.erase()
 		_intro()
 
+func _on_season(season: int) -> void:
+	_apply_season()
+	if state == "play":
+		_pending_season = season
+		_announce(sky.NAMES[season])
+
+func _apply_season() -> void:
+	var suffix: String = ["", "", "_autumn", "_winter"][sky.season]
+	for kind in _ground_tiles:
+		var texture := _tex(kind + suffix)
+		for t in _ground_tiles[kind]:
+			t.texture = texture
+	var tint: Color = sky.TINT[sky.season]
+	ground.modulate = Color.WHITE if sky.season == 3 else tint
+	world.modulate = tint
+	leo.self_modulate = Color(1.0 / tint.r, 1.0 / tint.g, 1.0 / tint.b)  # warna Leo tetap
+	hud_season.text = sky.label()
+
 func save_game() -> void:
 	if not ("tent" in active or "tent" in done):
 		return  # intro belum selesai
 	Save.write({"inventory": inventory, "confidence": confidence, "active": active, "done": done,
-		"x": leo.position.x, "y": leo.position.y, "gate": _gate_count})
+		"x": leo.position.x, "y": leo.position.y, "gate": _gate_count,
+		"season": sky.season, "season_time": sky.elapsed, "animals": animals.save_data()})
 
 func _load_game() -> void:
 	var data := Save.read()
@@ -124,6 +163,7 @@ func _load_game() -> void:
 	done.assign(data.get("done", []))
 	_gate_count = int(data.get("gate", 0))
 	_stand()
+	sky.restore(int(data.get("season", 0)), float(data.get("season_time", 0.0)))
 	if "tent" in done:
 		_show_tent()
 	if "fire" in done or "fire" in active:
@@ -133,6 +173,7 @@ func _load_game() -> void:
 	leo.position = Vector2(float(data.get("x", START.x)), float(data.get("y", START.y)))
 	if _blocked(leo.position):
 		leo.position = START
+	animals.restore(data.get("animals", []))
 	state = "play"
 	_update_hud()
 	# kalau halaman ditutup di tengah adegan, lanjutkan rantai mission-nya
@@ -175,7 +216,9 @@ func _build_ground() -> void:
 			t.texture = _tex(kind)
 			t.centered = false
 			t.position = Vector2(x, y) * 16
-			add_child(t)
+			ground.add_child(t)
+			if kind in _ground_tiles:
+				_ground_tiles[kind].append(t)
 
 ## Sprite yang "kakinya" ada di posisinya, supaya urutan depan-belakang benar.
 func _prop(name: String, pos: Vector2) -> Sprite2D:
@@ -292,13 +335,15 @@ func _build_ui() -> void:
 	add_child(hud)
 	var caption := Label.new()
 	caption.text = "Percaya diri"
-	for label in [hud_items, hud_goal, hint, toast, caption]:
+	for label in [hud_items, hud_goal, hint, toast, caption, hud_season]:
 		_outlined(label)
 	hud_goal.position = Vector2(10, 6)
 	hud_goal.add_theme_font_size_override("font_size", 13)
 	caption.position = Vector2(500, 6)
 	caption.add_theme_font_size_override("font_size", 13)
-	hud_items.position = Vector2(500, 60)
+	hud_items.position = Vector2(500, 78)
+	hud_season.position = Vector2(500, 58)
+	hud_season.add_theme_font_size_override("font_size", 13)
 	hud_items.add_theme_font_size_override("font_size", 13)
 	bar.position = Vector2(500, 28)
 	bar.size = Vector2(130, 10)
@@ -328,7 +373,7 @@ func _show_emote(mood: String) -> void:
 	if mood == "":
 		return
 	emote.texture = _tex("emote_" + mood)
-	_sound({"sad": "huhh", "happy": "hyahh", "shock": "hah", "think": "hmm"}[mood])
+	_sound({"sad": "huhh", "happy": "hyahh", "shock": "hah", "think": "hmm", "heart": "hyahh"}[mood])
 	emote.scale = Vector2(0.4, 0.4)
 	create_tween().tween_property(emote, "scale", Vector2(2, 2), 0.25).set_trans(Tween.TRANS_BACK)
 
@@ -469,6 +514,8 @@ func _on_action() -> void:
 		_pick(item)
 	elif worm:
 		_dig(worm)
+	elif not animals.nearest().is_empty():
+		_feed(animals.nearest())
 	elif id != "":
 		if _ready_for(id):
 			_complete(id)
@@ -502,12 +549,40 @@ func _float_text(text: String, at: Vector2) -> void:
 	tween.tween_property(label, "position:y", label.position.y - 16, 0.7)
 	tween.tween_callback(label.queue_free)
 
+func _feed(animal: Dictionary) -> void:
+	var at: Vector2 = animal.node.position
+	match animals.feed(animal, inventory.worm):
+		"nofood":
+			_float_text("Butuh cacing", at)
+		"refuse":
+			_sound("cluck")
+			_float_text("Nolak!", at)
+			await _say(Story.FIRST_REFUSE)
+			state = "play"
+		"eat":
+			inventory.worm -= 1
+			_sound("cluck")
+			_float_text("Percaya %d/%d" % [animal.trust, animals.TRUST_NEEDED], at)
+		"tame":
+			inventory.worm -= 1
+			_sound("cluck")
+			_show_emote("heart")
+			_float_text("%s jinak!" % animals.NAMES[animal.kind], at)
+			start_mission("friend")
+			_complete("friend")
+	_update_hud()
+	save_game()
+
 func _dig(worm: Sprite2D) -> void:
 	_sound("step1")
 	worm.visible = false
 	get_tree().create_timer(RESPAWN).timeout.connect(func() -> void: worm.visible = true)
+	inventory.worm += 1
+	_float_text("+1 Cacing", worm.position + Vector2(0, -10))
 	if "letter" in done:
-		_float_text("Cacing!", worm.position)
+		_sound("pickup")
+		_update_hud()
+		save_game()
 		return
 	inventory.paper += 1
 	_sound("pickup")
@@ -557,6 +632,8 @@ func _complete(id: String) -> void:
 			await _say(Story.LETTER_DONE)
 		"crab":
 			await _say(Story.CRAB_DONE)
+		"friend":
+			await _say(Story.FRIEND_DONE)
 	state = "play"
 
 ## Malam berlalu, lalu pagi.
@@ -572,7 +649,16 @@ func _night() -> void:
 
 ## Kejadian yang memicu cerita saat Leo mendekati sesuatu.
 func _check_triggers(dir: Vector2) -> void:
-	if leo.position.y < GATE_Y and dir.y < -0.3 and _gate_cooldown <= 0.0:
+	if _pending_season >= 0:
+		var season := _pending_season
+		_pending_season = -1
+		await _say(Story.SEASON_LINES[season])
+		state = "play"
+	elif _met_animal and "tent" in done and not "friend" in active and not "friend" in done:
+		await _say(Story.FRIEND_START)
+		state = "play"
+		start_mission("friend")
+	elif leo.position.y < GATE_Y and dir.y < -0.3 and _gate_cooldown <= 0.0:
 		_gate_cooldown = 3.0
 		var lines: Array = Story.GATE[_gate_count % Story.GATE.size()]
 		_gate_count += 1
@@ -656,6 +742,8 @@ func _process(delta: float) -> void:
 		_walk = 0.0
 		leo.frame = _facing * COLS
 	_update_hint()
+	sky.advance(delta)
+	animals.update(delta)
 	_save_wait -= delta
 	if _save_wait <= 0.0:
 		_save_wait = AUTOSAVE
@@ -670,6 +758,8 @@ func _update_hint() -> void:
 		text = "A: ambil %s" % Missions.LABEL[item.get_meta("kind")].to_lower()
 	elif _nearest(_worms):
 		text = "A: gali"
+	elif not animals.nearest().is_empty():
+		text = "A: kasih cacing"
 	elif id != "":
 		text = "A: " + Missions.PLACE[Missions.LIST[id].at]
 	elif _jump_target() != Vector2.INF:

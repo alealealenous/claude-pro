@@ -97,8 +97,11 @@ func _run() -> void:
 	await _finish("fire")
 	await _shot("api")
 	game.leo.position = game.CRAB_POS + Vector2(0, 40)
-	game._check_triggers(Vector2.ZERO)
-	await _settle()
+	# cerita lain (hewan) bisa terpicu lebih dulu, jadi tunggu sampai kepiting muncul
+	for i in 4:
+		await _wait(0.1)
+		await _settle()
+	_check("crab" in game.active, "mission kepiting tidak muncul")
 	await _finish("food")
 	await _finish("crab")
 	for i in 3:
@@ -107,6 +110,26 @@ func _run() -> void:
 		await _settle()
 	_check("letter" in game.done, "mission surat tidak selesai")
 	await _shot("akhir")
+	# hewan: kejar, ditolak sekali, lalu jinak setelah tiga cacing
+	var hen: Dictionary = game.animals.list[0]
+	game.inventory.worm = 5
+	for i in 20:
+		if game.animals.is_tame(hen):
+			break
+		hen.calm = 0.0
+		game.leo.position = hen.node.position + Vector2(8, 0)
+		game._on_action()
+		await _settle()
+	_check(game.animals.is_tame(hen) and "friend" in game.done, "ayam tidak jinak")
+	_check(game.inventory.worm == 2, "cacing terpakai salah: %d" % game.inventory.worm)
+	await _shot("jinak")
+	for s in 4:
+		game.sky.restore(s, 0.0)
+		game.sky.set_weather(["rain", "clear", "clear", "snow"][s])
+		game.leo.position = Vector2(590, 310)
+		await _settle()
+		await _shot("musim%d" % s)
+	game.sky.restore(2, 100.0)
 	# tutup lalu buka lagi: simpanan harus kembali
 	game.leo.position = Vector2(600, 320)
 	game.save_game()
@@ -119,6 +142,7 @@ func _run() -> void:
 	await _shot("lanjut")
 	game.menu.choose("continue")
 	_check([game.confidence, game.done.size(), game.inventory] == saved, "simpanan tidak sama")
+	_check(game.sky.season == 2 and game.animals.is_tame(game.animals.list[0]), "musim atau hewan tidak kembali")
 	_check(game.state == "play" and game.leo.position == Vector2(600, 320), "posisi tidak kembali")
 	_check(game.tent.texture.resource_path.ends_with("tent.png") and game.fire.hframes == 2, "camp tidak kembali")
 	if not failed:

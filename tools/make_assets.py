@@ -364,6 +364,43 @@ small("hole", 12, 8, lambda d: (d.ellipse((1, 1, 10, 6), fill=(178, 146, 98, 255
 small("fish", 14, 9, lambda d: (d.ellipse((1, 2, 9, 7), fill=(240, 164, 74, 255)), d.polygon([(8, 4), (13, 1), (13, 8)], fill=(240, 164, 74, 255)), d.point((3, 4), fill=OUT)))
 small("splash", 16, 8, lambda d: [d.line(l, fill=(206, 236, 246, 255)) for l in ((2, 6, 5, 6), (10, 6, 13, 6), (5, 4, 3, 1), (10, 4, 12, 1), (7, 3, 7, 0))], False)
 
+for suffix, base, specks in (("autumn", (176, 140, 68, 255), [(196, 112, 52, 255), (150, 120, 56, 255)]),
+                              ("winter", (214, 224, 236, 255), [(236, 242, 250, 255), (192, 206, 224, 255)])):
+    tile(base, specks, 34).save(SPR / f"grass_{suffix}.png")
+    dark = tuple(int(c * 0.72) for c in base[:3]) + (255,)
+    tile(dark, specks, 40).save(SPR / f"jungle_{suffix}.png")
+
+def chicken(d, f):
+    d.ellipse((3, 5, 12, 12), fill=(250, 244, 232, 255))
+    d.polygon([(10, 6), (15, 3), (13, 9)], fill=(230, 220, 204, 255))
+    d.ellipse((2, 2, 7, 8), fill=(250, 244, 232, 255))
+    d.rectangle((3, 0, 5, 2), fill=(214, 70, 60, 255))
+    d.polygon([(2, 4), (0, 5), (2, 6)], fill=(236, 164, 50, 255))
+    d.point((4, 4), fill=OUT)
+    for x in (6, 9):
+        d.line((x, 12, x + (1 if f and x == 6 else 0), 14), fill=(236, 164, 50, 255))
+
+sheet2("chicken", 16, 16, chicken)
+
+def duck(d, f):
+    d.ellipse((3, 6, 14, 12), fill=(150, 108, 74, 255))
+    d.polygon([(12, 7), (16, 5), (13, 10)], fill=(120, 86, 60, 255))
+    d.ellipse((2, 2, 8, 8), fill=(58, 128, 92, 255))
+    d.line((4, 8, 7, 8), fill=(240, 240, 240, 255))
+    d.polygon([(2, 4), (0, 6), (3, 6)], fill=(240, 180, 40, 255))
+    d.point((4, 4), fill=OUT)
+    for x in (7, 10):
+        d.line((x, 12, x + (1 if f and x == 7 else 0), 14), fill=(236, 140, 40, 255))
+
+sheet2("duck", 17, 16, duck)
+
+def heart(d):
+    d.ellipse((4, 3, 8, 7), fill=RED)
+    d.ellipse((7, 3, 11, 7), fill=RED)
+    d.polygon([(4, 6), (11, 6), (8, 10)], fill=RED)
+
+bubble(heart, "heart")
+
 RATE = 22050
 
 def save(name, samples):
@@ -404,6 +441,12 @@ def step(seed_tone):
 save("step1", step(0.22))
 save("step2", step(0.16))
 save("splash", step(0.5) + step(0.3))
+save("cluck", voice(0.07, 620, 480, 0.45, breath=0.3) + [0.0] * 900 + voice(0.1, 700, 430, 0.5, breath=0.3))
+rain, low = [], 0.0
+for i in range(RATE * 3):
+    low += 0.5 * (random.uniform(-1, 1) - low)
+    rain.append(low * 0.45 * min(1, i / 1500, (RATE * 3 - i) / 1500))
+save("rain", rain)
 save("mission", [s for f in (523, 659, 784, 1047) for s in voice(0.11, f, f, 0.5, shape=(1.0, 0.25))])
 save("build", [s for f in (330, 415, 494, 660) for s in voice(0.14, f, f, 0.5, shape=(1.0, 0.3))])
 

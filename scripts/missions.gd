@@ -8,8 +8,9 @@ const LIST := {
 	"fire": {"title": "Api pertama", "optional": false, "need": {"wood": 4, "stone": 3}, "at": "fire"},
 	"food": {"title": "Perut kosong", "optional": false, "need": {"shell": 4}, "at": "fire"},
 	"letter": {"title": "Surat dalam botol", "optional": true, "need": {"paper": 3}, "at": ""},
+	"friend": {"title": "Teman berbulu", "optional": true, "need": {}, "at": ""},
 	"crab": {"title": "Tetangga bercapit", "optional": true, "need": {"shell": 2}, "at": "crab"},
 }
 
-const LABEL := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun", "shell": "Kerang", "paper": "Sobekan"}
+const LABEL := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun", "shell": "Kerang", "paper": "Sobekan", "worm": "Cacing"}
 const PLACE := {"tent": "bangun tenda", "fire": "di api unggun", "crab": "taruh di lubang"}

@@ -1,4 +1,4 @@
-# Leo: Pulau Antah Berantah
+# Proven Tides
 
 RPG cerita pixel art (Godot 4.4, target web). Freeplay dengan mission: Leo terdampar dan pelan-pelan membangun hidupnya.
 

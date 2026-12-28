@@ -99,3 +99,23 @@ const GATE := [
 	[["mind", "Lo belum bisa ke sana. Urusin diri lo dulu sekarang.", ""], ["leo", "...Iya. Nanti.", "sad"]],
 	[["leo", "Pulaunya gede. Tapi gue harus mikirin diri gue dulu, baru jelajah.", "think"]],
 ]
+
+const FRIEND_START := [
+	["leo", "Ada ayam! Eh ada bebek juga. Kalau bisa jinak, gue ada temen.", "happy"],
+	["mind", "Liat muka lo aja mereka kabur.", ""],
+	["leo", "Makanya dikasih makan. Gali cacing dulu, terus kejar pelan-pelan.", "think"],
+]
+
+const FIRST_REFUSE := [["leo", "Ditolak. ...Wajar, kita baru kenal. Coba lagi.", "sad"]]
+
+const FRIEND_DONE := [
+	["leo", "Dia ngikutin gue! Gue nggak maksa, dia yang mau.", "happy"],
+	["mind", "...Ternyata ada yang percaya sama lo.", ""],
+]
+
+const SEASON_LINES := [
+	[["leo", "Bunga mekar. Udah musim semi lagi.", "happy"]],
+	[["leo", "Panas banget. Musim panas dateng.", "think"]],
+	[["leo", "Daunnya pada rontok. Musim gugur.", "think"]],
+	[["leo", "Dingin... salju di pulau? Gue harus siap-siap.", "shock"]],
+]
