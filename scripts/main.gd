@@ -91,7 +91,6 @@ var night := Night.new()
 var whisper := Whisper.new()
 var _idle := 0.0
 var _night_day := 0
-var _crab_mark := Sprite2D.new()  # penanda lubang kepiting yang benar
 var stats := {"items": 0, "digs": 0, "feeds": 0, "confidence_start": 5}
 var interior := Interior.new()
 var sfx := AudioStreamPlayer.new()
@@ -118,10 +117,6 @@ func _ready() -> void:
 	add_child(world)
 	_build_props()
 	_build_village()
-	_crab_mark.texture = _tex("icons/crab")
-	_crab_mark.z_index = 5
-	_crab_mark.visible = false
-	add_child(_crab_mark)
 	_build_leo()
 	_build_ui()
 	add_child(sfx)
@@ -639,6 +634,10 @@ func _on_action() -> void:
 		_feed(animals.nearest())
 	elif _fishing > 0:
 		_reel()
+	elif id == "" and _wrong_hole():
+		_float_icon("no", "?", leo.position)
+		_sound("hmm")
+		_mind("wrong")
 	elif id == "" and _nearest_plant():
 		_harvest(_nearest_plant())
 	elif id == "" and _can_fish():
@@ -654,6 +653,10 @@ func _on_action() -> void:
 		else:
 			await _say(Story.NOT_ENOUGH)
 			state = "play"
+
+## Lubang kepiting yang salah di dekat Leo (teka-teki "crab").
+func _wrong_hole() -> bool:
+	return "crab" in active and wildlife.holes.any(func(h: Vector2) -> bool: return h != CRAB_POS and leo.position.distance_to(h) < 40)
 
 func _at_tent_door() -> bool:
 	return "tent" in done and leo.position.distance_to(TENT_POS) < 36
@@ -1032,8 +1035,6 @@ func _process(delta: float) -> void:
 			_night_day = sky.day()
 			_mind("night")
 	_time += delta
-	_crab_mark.visible = "crab" in active
-	_crab_mark.position = CRAB_POS + Vector2(0, -20 + sin(_time * 4.0) * 3.0)
 	_gate_cooldown -= delta
 	for worm in _worms:
 		worm.frame = int(_time * 3) % 2
@@ -1110,6 +1111,8 @@ func _update_hint() -> void:
 		hud.hint = ["A", item.get_meta("kind")]
 	elif _nearest(_worms):
 		hud.hint = ["A", "worm"]
+	elif _wrong_hole():
+		hud.hint = ["A", "crab"]
 	elif not animals.nearest().is_empty():
 		hud.hint = ["A", "heart"]
 	elif id != "":

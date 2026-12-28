@@ -50,6 +50,6 @@ const DESC := {
 	"fire": "Malam di pulau dingin. Susun kayu dan batu di dekat tenda.",
 	"food": "Perut sudah bunyi. Cari kerang di tepi air, lalu bakar di api unggun.",
 	"letter": "Ada surat terpotong-potong terkubur di pasir. Gali gundukan cacing buat cari sisanya.",
-	"crab": "Kepiting di pantai, sebelah kanan bangkai kapal, kelihatan lapar. Cari lubang bertanda capit, bawa 2 kerang, lalu tekan A di lubangnya.",
+	"crab": "Bawa 2 kerang ke rumah si kepiting. Petunjuk: di kanan bangkai kapal. Kakinya kering, jadi bukan lubang paling dekat ombak. Dia takut bayangan, jadi bukan yang paling dekat hutan.",
 	"friend": "Dekati ayam atau bebek, kejar sampai capek, lalu tawari cacing. Jangan menyerah kalau ditolak.",
 }

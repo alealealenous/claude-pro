@@ -131,6 +131,11 @@ func _run() -> void:
 		await _settle()
 	_check("crab" in game.active, "mission kepiting tidak muncul")
 	await _finish("food")
+	# lubang yang salah tidak menyelesaikan teka-teki
+	game.inventory.shell = 2
+	for hole in [Vector2(900, 470), Vector2(1010, 560)]:
+		game.leo.position = hole
+		_check(game._wrong_hole(), "lubang salah tidak dikenali")
 	await _finish("crab")
 	for i in 3:
 		game.leo.position = game._worms[i].position
@@ -303,7 +308,6 @@ func _run() -> void:
 	game._travel(Vector2(576, game.GATE_Y + 26))
 	await _wait(1.3)
 	_check(not game._in_village() and game.camera.limit_left == 0, "tidak bisa pulang dari desa")
-	_check(not game._crab_mark.visible, "penanda kepiting masih tampil setelah selesai")
 	# zoom lewat tombol
 	game.state = "play"
 	var level: int = game.zoom_level

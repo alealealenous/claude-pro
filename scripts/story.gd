@@ -67,9 +67,12 @@ const LETTER_DONE := [
 ]
 
 const CRAB_START := [
-	["leo", "Eh, ada kepiting ngintip. Laper juga lo, Bro?", "think"],
-	["mind", "Ngurus diri sendiri aja belum becus.", ""],
-	["leo", "Dua kerang doang, elah. Bisa.", ""],
+	["leo", "Ada kepiting ngintip, terus ngumpet. Laper kayaknya.", "think"],
+	["leo", "Tapi lubangnya banyak... yang mana rumah dia, ya?", "think"],
+	["leo", "Tadi dia lari ke arah kanan bangkai kapal. Terus kakinya kering banget.", ""],
+	["leo", "Berarti bukan yang paling deket ombak. Dan dia kabur dari bayangan pohon...", "think"],
+	["mind", "Sok detektif. Paling juga salah lubang.", ""],
+	["leo", "Liat aja. Cari dua kerang, terus gue temuin rumahnya.", "happy"],
 ]
 
 const CRAB_DONE := [

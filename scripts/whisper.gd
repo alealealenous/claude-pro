@@ -19,6 +19,10 @@ const LINES := {
 	],
 	"tool": [["Pake tangan kosong? Pinter.", ["Ntar gue bikin alatnya.", "Buktiin."], ["Gue bego, ya.", "Lho, baru tau?"]]],
 	"rain": [["Ujan. Lo bakal sakit, terus siapa yang nolong?", ["Gue bisa jaga diri.", "Liat nanti."], ["Serem juga...", "Makanya."]]],
+	"wrong": [
+		["Salah lubang. Baca petunjuk aja nggak bisa?", ["Gue pikirin lagi.", "Tumben sabar."], ["Nyerah, deh.", "Kan."]],
+		["Kosong. Tebak-tebakan mulu lo.", ["Kali ini pake otak.", "Emang punya?"], ["Susah, sih.", "Lemah."]],
+	],
 	"night": [["Gelap, lho. Sendirian. Enak?", ["Ada api. Aman.", "Cuma api."], ["Gue kesepian.", "...Gue juga."]]],
 	"many": [["Ngumpulin mulu. Kayak bakal cukup aja.", ["Dikit-dikit jadi bukit.", "Bijak amat."], ["Nggak bakal cukup ya...", "Nggak."]]],
 }
