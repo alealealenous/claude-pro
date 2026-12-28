@@ -1,6 +1,6 @@
-# Rencana cerita Proven Tides (berisi spoiler)
+# Rencana cerita The Little Proof (berisi spoiler)
 
-**Arti judul:** *proven*, terbukti. Leo membuktikan ke dirinya sendiri bahwa dia bisa. *Tides* dari laut dan ombaknya.
+**Sub-judul:** *A Story of Battle of Mind*. Leo melawan isi kepalanya sendiri, dan tiap hal kecil yang dia bangun jadi bukti bahwa dia bisa.
 
 ## Arah cerita
 - Leo berani tampil dan menghapus stigma orang terhadapnya.

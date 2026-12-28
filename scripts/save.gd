@@ -9,7 +9,7 @@ static func exists() -> bool:
 ## Folder simpanan dari nama-nama game sebelumnya.
 static func _old_paths() -> Array:
 	var base := OS.get_user_data_dir().get_base_dir()
-	return ["PROBA", "Leo- Pulau Antah Berantah"].map(func(n: String) -> String: return base.path_join(n + "/save.json"))
+	return ["Leo- Pulau Antah Berantah"].map(func(n: String) -> String: return base.path_join(n + "/save.json"))
 
 static func read() -> Dictionary:
 	for path in [PATH] + _old_paths():
