@@ -84,12 +84,13 @@ def step(img, i, lift):
 
 # ---- samping (menghadap kiri): kaki dan tangan digambar per frame ----
 LINE = (30, 14, 32, 255)
-SHORTS, SHORTS_FAR = (58, 48, 58, 255), (36, 30, 40, 255)
+SHORTS, SHORTS_FAR = (84, 72, 92, 255), (46, 38, 54, 255)
 SKIN, SKIN_FAR = (246, 166, 104, 255), (184, 116, 76, 255)
 SHIRT, STRIPE = (244, 232, 220, 255), (164, 36, 52, 255)
 OX, OY = (FW - side.width) // 2, FH - 1 - side.height
-HIP, SHOULDER = (9.5, 31), (9.5, 21)
-SANDAL = side.crop((3, 37, 13, 41))
+HIP, SHOULDER = (9.5, 29), (9.5, 21)
+STRIDE = 1.35  # langkah Denis dilebarkan karena badannya kecil
+SANDAL = side.crop((3, 37, 13, 41)).resize((7, 3), Image.NEAREST)
 
 def outlined(layer):
     out = layer.copy()
@@ -112,15 +113,15 @@ def leg(foot_x, lift, far, bob):
     layer = Image.new("RGBA", (FW, FH), CLEAR)
     d = ImageDraw.Draw(layer)
     hip = (HIP[0], HIP[1] + bob)
-    ankle = (HIP[0] + foot_x, 37 - lift)
+    ankle = (HIP[0] + foot_x * STRIDE, 38 - lift)
     knee = ((hip[0] + ankle[0]) / 2 - 1 - lift * 0.6, (hip[1] + ankle[1]) / 2)
     thick(d, knee, ankle, SKIN_FAR if far else SKIN, 3)
     thick(d, hip, knee, SHORTS_FAR if far else SHORTS, 4)
     layer = outlined(layer)
     sandal = SANDAL.copy()
     if far:
-        sandal.putdata([(int(r * 0.7), int(g * 0.7), int(b * 0.7), a) for r, g, b, a in sandal.get_flattened_data()])
-    layer.paste(sandal, (round(OX + ankle[0] - 6.5), round(OY + ankle[1])), sandal)
+        sandal.putdata([(int(r * 0.6), int(g * 0.6), int(b * 0.6), a) for r, g, b, a in sandal.get_flattened_data()])
+    layer.paste(sandal, (round(OX + ankle[0] - 4.5), round(OY + ankle[1])), sandal)
     return layer
 
 def arm(swing, raised, far, bob):
@@ -137,8 +138,8 @@ def arm(swing, raised, far, bob):
 
 def make_torso():
     """Badan tanpa kaki dan tanpa lengan bawaan (ditambal garis-garis baju)."""
-    body = side.crop((0, 0, side.width, 32))
-    for y in range(19, 30):  # baju dicat ulang bergaris rapi, garis tepinya dibiarkan
+    body = side.crop((0, 0, side.width, 30))
+    for y in range(19, 28):  # baju dicat ulang bergaris rapi, garis tepinya dibiarkan
         for x in range(body.width):
             r, g, b, al = body.getpixel((x, y))
             if al and r + g + b > 130:
