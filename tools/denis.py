@@ -84,7 +84,11 @@ def step(img, i, lift):
 
 # ---- samping (menghadap kiri): kaki dan tangan digambar per frame ----
 LINE = (30, 14, 32, 255)
-SHORTS, SHORTS_FAR = (84, 72, 92, 255), (46, 38, 54, 255)
+_shorts = sorted((front.getpixel((x, y)) for x in range(front.width) for y in range(30, 34)
+                  if front.getpixel((x, y))[3] and abs(front.getpixel((x, y))[0] - front.getpixel((x, y))[2]) < 16
+                  and 110 < sum(front.getpixel((x, y))[:3]) < 260), key=sum)  # abu gelap, bukan kulit atau garis tepi
+SHORTS = _shorts[len(_shorts) // 2]  # warna celana asli dari gambar
+SHORTS_FAR = tuple(int(c * 0.7) for c in SHORTS[:3]) + (255,)
 SKIN, SKIN_FAR = (246, 166, 104, 255), (184, 116, 76, 255)
 SHIRT, STRIPE = (244, 232, 220, 255), (164, 36, 52, 255)
 OX, OY = (FW - side.width) // 2, FH - 1 - side.height
