@@ -2,9 +2,12 @@ extends CanvasLayer
 ## Empat musim ala Eropa dan cuacanya. Partikel digambar di layar, warna dunia diatur main.gd.
 
 signal season_changed(season: int)
+signal day_changed(day: int)
 signal weather_changed(weather: String)
 
-const SEASON_SECONDS := 240.0
+const DAY_SECONDS := 60.0  # lama satu hari di dalam game
+const DAYS_PER_SEASON := 30
+const SEASON_SECONDS := DAY_SECONDS * DAYS_PER_SEASON
 const NAMES := ["Musim semi", "Musim panas", "Musim gugur", "Musim dingin"]
 const WEATHER_NAMES := {"clear": "Cerah", "cloudy": "Berawan", "rain": "Hujan", "snow": "Salju"}
 # peluang cuaca tiap musim
@@ -53,8 +56,14 @@ func set_weather(value: String) -> void:
 	weather_changed.emit(weather)
 
 ## Dipanggil main.gd hanya saat permainan berjalan, jadi musim tidak lewat di menu.
+func day() -> int:
+	return int(elapsed / DAY_SECONDS) + 1
+
 func advance(delta: float) -> void:
+	var before := day()
 	elapsed += delta
+	if elapsed < SEASON_SECONDS and day() != before:
+		day_changed.emit(day())
 	if elapsed >= SEASON_SECONDS:
 		restore(season + 1, 0.0)
 		_weather_left = 20.0
@@ -64,7 +73,7 @@ func advance(delta: float) -> void:
 		set_weather(ODDS[season][randi() % 4])
 
 func label() -> String:
-	return "%s, %s" % [NAMES[season], WEATHER_NAMES[weather].to_lower()]
+	return "Hari %d/%d, %s\n%s" % [day(), DAYS_PER_SEASON, NAMES[season].to_lower().trim_prefix("musim "), WEATHER_NAMES[weather]]
 
 func _process(delta: float) -> void:
 	_time += delta

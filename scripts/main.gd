@@ -107,6 +107,10 @@ func _ready() -> void:
 	animals.met.connect(func() -> void: _met_animal = true)
 	add_child(sky)
 	sky.season_changed.connect(_on_season)
+	sky.day_changed.connect(func(day: int) -> void:
+		hud_season.text = sky.label()
+		_announce("Hari ke-%d" % day)
+		save_game())
 	sky.weather_changed.connect(func(_w: String) -> void: hud_season.text = sky.label())
 	_apply_season()
 	dialog.line_started.connect(_on_line)
@@ -132,7 +136,7 @@ func _on_season(season: int) -> void:
 	_apply_season()
 	if state == "play":
 		_pending_season = season
-		_announce(sky.NAMES[season])
+		_announce(sky.NAMES[season] + ", hari ke-1")
 
 func _apply_season() -> void:
 	var suffix: String = ["", "", "_autumn", "_winter"][sky.season]
@@ -341,7 +345,7 @@ func _build_ui() -> void:
 	hud_goal.add_theme_font_size_override("font_size", 13)
 	caption.position = Vector2(500, 6)
 	caption.add_theme_font_size_override("font_size", 13)
-	hud_items.position = Vector2(500, 78)
+	hud_items.position = Vector2(500, 108)
 	hud_season.position = Vector2(500, 58)
 	hud_season.add_theme_font_size_override("font_size", 13)
 	hud_items.add_theme_font_size_override("font_size", 13)
