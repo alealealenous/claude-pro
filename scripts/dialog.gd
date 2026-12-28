@@ -21,7 +21,7 @@ var _voice := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	layer = 5
-	_box.position = Vector2(24, 240)
+	_box.position = Vector2(24, 8)
 	_box.size = Vector2(592, 108)
 	add_child(_box)
 	_face.position = Vector2(12, 14)

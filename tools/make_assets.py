@@ -282,6 +282,88 @@ def log_h():
 log_h().save(SPR / "log_h.png")
 log_h().rotate(90, expand=True).save(SPR / "log_v.png")
 
+tile((62, 112, 66, 255), [(48, 92, 56, 255), (82, 134, 72, 255)], 60).save(SPR / "jungle.png")
+
+def small(name, w, h, fn, line=True):
+    img, d = new(w, h)
+    fn(d)
+    (outline(img) if line else img).save(SPR / f"{name}.png")
+
+def shell(d):
+    d.pieslice((2, 2, 13, 14), 180, 360, fill=(246, 198, 186, 255))
+    for x in (4, 7, 10):
+        d.line((7, 8, x, 3), fill=(214, 140, 140, 255))
+
+small("shell", 16, 11, shell)
+small("starfish", 14, 14, lambda d: d.polygon([(7, 1), (9, 5), (13, 5), (10, 8), (11, 12), (7, 10), (3, 12), (4, 8), (1, 5), (5, 5)], fill=(236, 134, 70, 255)))
+small("tuft", 12, 9, lambda d: [d.line((6, 8, x, y), fill=(80, 138, 60, 255)) for x, y in ((1, 3), (4, 1), (8, 0), (11, 4))], False)
+
+def flower(d):
+    d.line((6, 6, 6, 11), fill=(70, 128, 58, 255))
+    for x, y in ((6, 2), (3, 5), (9, 5), (6, 7)):
+        d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(240, 236, 250, 255))
+    d.rectangle((5, 4, 7, 5), fill=(240, 190, 50, 255))
+
+small("flower", 13, 13, flower)
+
+def bush(d):
+    for box, c in (((2, 8, 14, 20), (62, 118, 62, 255)), ((10, 3, 24, 19), (78, 140, 70, 255)), ((19, 9, 30, 20), (62, 118, 62, 255))):
+        d.ellipse(box, fill=c)
+    for x, y in ((8, 11), (16, 7), (23, 13)):
+        d.point([(x, y), (x + 1, y)], fill=(140, 190, 96, 255))
+
+small("bush", 32, 22, bush)
+
+def sheet2(name, w, h, fn):
+    img, _ = new(w * 2, h)
+    for f in range(2):
+        one, d = new(w, h)
+        fn(d, f)
+        img.paste(outline(one), (f * w, 0))
+    img.save(SPR / f"{name}.png")
+
+def bird(d, f):
+    d.ellipse((3, 5, 11, 11), fill=(236, 238, 244, 255))
+    d.ellipse((2, 2, 7, 7), fill=(236, 238, 244, 255))
+    d.polygon([(2, 4), (0, 5), (2, 6)], fill=(232, 160, 50, 255))
+    d.point((4, 4), fill=OUT)
+    if f:
+        d.polygon([(6, 7), (12, 0), (10, 8)], fill=(150, 164, 190, 255))
+    else:
+        d.polygon([(6, 7), (13, 8), (9, 10)], fill=(150, 164, 190, 255))
+        d.line((6, 11, 6, 12), fill=(232, 160, 50, 255))
+
+sheet2("bird", 14, 13, bird)
+
+def crab(d, f):
+    d.ellipse((3, 3, 12, 9), fill=(214, 84, 60, 255))
+    for x in (1, 13):
+        d.ellipse((x - 1, 1 + f, x + 1, 4 + f), fill=(214, 84, 60, 255))
+    for x in (4, 6, 9, 11):
+        d.line((x, 9, x + (-1 if (x + f) % 2 else 1), 11), fill=(170, 60, 46, 255))
+    d.point([(6, 4), (9, 4)], fill=OUT)
+
+sheet2("crab", 15, 12, crab)
+
+def worm(d, f):
+    d.ellipse((1, 8, 14, 13), fill=(196, 160, 104, 255))
+    pts = [(7, 10), (5 + f * 3, 7), (9 - f * 3, 4), (7 + f, 2)]
+    d.line(pts, fill=(226, 130, 140, 255), width=2)
+
+sheet2("worm", 16, 14, worm)
+
+def fire(d, f):
+    d.line((3, 19, 17, 16), fill=(120, 80, 48, 255), width=3)
+    d.line((3, 16, 17, 19), fill=(150, 104, 62, 255), width=3)
+    d.polygon([(5, 16), (7 - f, 7), (9, 11), (11 + f, 2), (14, 10), (15 + f, 8), (15, 16)], fill=(236, 122, 40, 255))
+    d.polygon([(8, 16), (10 + f, 8), (13, 16)], fill=(250, 214, 80, 255))
+
+sheet2("fire", 20, 21, fire)
+small("fire_spot", 20, 14, lambda d: [d.ellipse((x - 2, y - 2, x + 2, y + 1), fill=(140, 140, 150, 255)) for x, y in ((4, 7), (8, 3), (13, 3), (16, 7), (12, 11), (7, 11))])
+small("hole", 12, 8, lambda d: (d.ellipse((1, 1, 10, 6), fill=(178, 146, 98, 255)), d.ellipse((3, 2, 8, 5), fill=(84, 62, 44, 255))), False)
+small("fish", 14, 9, lambda d: (d.ellipse((1, 2, 9, 7), fill=(240, 164, 74, 255)), d.polygon([(8, 4), (13, 1), (13, 8)], fill=(240, 164, 74, 255)), d.point((3, 4), fill=OUT)))
+small("splash", 16, 8, lambda d: [d.line(l, fill=(206, 236, 246, 255)) for l in ((2, 6, 5, 6), (10, 6, 13, 6), (5, 4, 3, 1), (10, 4, 12, 1), (7, 3, 7, 0))], False)
+
 RATE = 22050
 
 def save(name, samples):
@@ -309,7 +391,20 @@ save("hyahh", voice(0.12, 240, 280, 0.45, breath=0.25) + voice(0.42, 310, 480, 0
 save("hmm", voice(0.55, 170, 190, 0.45, shape=(1.0, 0.25)))
 save("hah", voice(0.3, 420, 300, 0.6, breath=0.3))
 save("jump", voice(0.16, 260, 520, 0.6, breath=0.2))
-save("pickup", voice(0.06, 520, 620, 0.4, shape=(1.0,)) + voice(0.09, 780, 900, 0.4, shape=(1.0,)))
+save("pickup", voice(0.07, 520, 660, 0.7, shape=(1.0,)) + voice(0.12, 880, 1180, 0.7, shape=(1.0, 0.2)))
+
+def step(seed_tone):
+    """Langkah di pasir: desis pendek yang teredam."""
+    low, out, n = 0.0, [], int(0.09 * RATE)
+    for i in range(n):
+        low += seed_tone * (random.uniform(-1, 1) - low)
+        out.append(low * min(1, i / 60) * (1 - i / n) ** 2 * 1.5)
+    return out
+
+save("step1", step(0.22))
+save("step2", step(0.16))
+save("splash", step(0.5) + step(0.3))
+save("mission", [s for f in (523, 659, 784, 1047) for s in voice(0.11, f, f, 0.5, shape=(1.0, 0.25))])
 save("build", [s for f in (330, 415, 494, 660) for s in voice(0.14, f, f, 0.5, shape=(1.0, 0.3))])
 
 n, low, sea_s = RATE * 6, 0.0, []

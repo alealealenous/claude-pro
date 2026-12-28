@@ -1,5 +1,5 @@
 extends RefCounted
-## Semua teks Bab 1. Format baris: [siapa, teks, ekspresi]
+## Semua teks cerita. Format baris: [siapa, teks, ekspresi]
 ## siapa: "leo" atau "mind" (isi kepalanya). ekspresi: "", "sad", "happy", "shock", "think".
 
 const INTRO := [
@@ -41,4 +41,61 @@ const NIGHT := [
 	["mind", "Besok lo bakal gagal.", ""],
 	["leo", "Bisa jadi. Tapi malem ini gue tidur di tempat buatan sendiri.", ""],
 	["leo", "Besok... kita coba cari makan.", "happy"],
+]
+
+const FIRE_START := [
+	["leo", "Pagi. Badan gue kaku semua. Semalem dingin banget.", "sad"],
+	["mind", "Tenda doang nggak cukup. Kan udah dibilang.", ""],
+	["leo", "Makanya sekarang bikin api. Kayu sama batu.", "think"],
+]
+
+const FIRE_DONE := [
+	["leo", "NYALA! Gue bikin api!", "happy"],
+	["mind", "Kebetulan.", ""],
+	["leo", "Tiga kali gagal, keempat nyala. Itu bukan kebetulan.", "happy"],
+]
+
+const FOOD_START := [
+	["leo", "Perut gue bunyi. Di pinggir air ada kerang.", "think"],
+	["mind", "Di kota lo tinggal pesen. Di sini? Mati kelaparan.", ""],
+	["leo", "Gue cari sendiri. Terus dibakar di api.", ""],
+]
+
+const FOOD_DONE := [
+	["leo", "Hambar. Alot. ...Tapi enak.", "happy"],
+	["leo", "Ini makanan pertama yang gue cari sendiri.", "happy"],
+	["mind", "...Lumayan.", ""],
+	["leo", "Barusan lo muji gue?", "shock"],
+	["mind", "Nggak.", ""],
+]
+
+const NO_FARM_YET := [["leo", "Abis ini kayaknya gue harus mulai nanam sesuatu.", "think"]]
+
+const LETTER_START := [
+	["leo", "Ada botol ketimbun. Isinya sobekan surat.", "shock"],
+	["leo", "'Leo, kalau lo baca ini...' Ini buat gue?!", "shock"],
+	["mind", "Paling isinya orang ngetawain lo.", ""],
+	["leo", "Cuma satu cara buat tau. Cari sisanya.", "think"],
+]
+
+const LETTER_DONE := [
+	["leo", "'...gue nggak pernah nganggep lo gagal. Pulang kalau udah siap. - R'", "sad"],
+	["leo", "Ternyata ada yang nungguin.", "happy"],
+	["mind", "...", ""],
+]
+
+const CRAB_START := [
+	["leo", "Ada kepiting ngintip dari lubang. Laper juga lo?", "think"],
+	["mind", "Ngurus diri sendiri aja belum becus.", ""],
+	["leo", "Dua kerang doang. Bisa.", ""],
+]
+
+const CRAB_DONE := [
+	["leo", "Nih. Makan yang banyak, Capit.", "happy"],
+	["leo", "Gue punya tetangga sekarang.", "happy"],
+]
+
+const GATE := [
+	[["mind", "Lo belum bisa ke sana. Urusin diri lo dulu sekarang.", ""], ["leo", "...Iya. Nanti.", "sad"]],
+	[["leo", "Pulaunya gede. Tapi gue harus mikirin diri gue dulu, baru jelajah.", "think"]],
 ]

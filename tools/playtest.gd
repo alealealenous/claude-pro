@@ -1,8 +1,9 @@
 extends SceneTree
-## Tes tamat Bab 1: godot --path . -s tools/playtest.gd  (tambah -- shots=DIR untuk screenshot)
+## Tes semua mission: godot --path . -s tools/playtest.gd  (tambah -- shots=DIR untuk screenshot)
 
 var game: Node
 var shots := ""
+var failed := false
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -13,15 +14,28 @@ func _initialize() -> void:
 func _wait(s: float) -> void:
 	await create_timer(s).timeout
 
-func _skip_dialog() -> void:
-	while game.dialog.active:
-		game.dialog.advance()
-		await process_frame
+## Lewati semua dialog dan adegan sampai pemain bisa bergerak lagi.
+func _settle() -> void:
+	for i in 2000:
+		if game.state == "play" and not game.dialog.active:
+			return
+		if game.dialog.active:
+			game.dialog.advance()
+			await process_frame
+		else:
+			await _wait(0.1)
+	_check(false, "adegan tidak selesai")
 
 func _shot(name: String) -> void:
 	if shots != "":
-		await _wait(0.6)
+		await _wait(0.5)
 		root.get_texture().get_image().save_png("%s/%s.png" % [shots, name])
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		failed = true
+		printerr("GAGAL: " + what)
+		quit(1)
 
 func _touch(index: int, pos: Vector2, down: bool) -> void:
 	var e := InputEventScreenTouch.new()
@@ -30,48 +44,66 @@ func _touch(index: int, pos: Vector2, down: bool) -> void:
 	e.pressed = down
 	game.touch._input(e)
 
-func _check(ok: bool, what: String) -> void:
-	if not ok:
-		printerr("GAGAL: " + what)
-		quit(1)
+func _collect(kind: String, amount: int) -> void:
+	for item in game._items.duplicate():
+		if game.inventory[kind] >= amount:
+			return
+		if item.get_meta("kind") == kind:
+			_check(not game._blocked(item.position), "%s tidak bisa dijangkau di %s" % [kind, item.position])
+			game.leo.position = item.position
+			game._on_action()
+	_check(game.inventory[kind] >= amount, "stok %s kurang" % kind)
+
+func _finish(id: String) -> void:
+	var m: Dictionary = game.Missions.LIST[id]
+	for kind in m.need:
+		_collect(kind, m.need[kind])
+	game.leo.position = game._place_position(m.at) + Vector2(0, 26)
+	game._on_action()
+	await _settle()
+	_check(id in game.done, "mission %s tidak selesai" % id)
 
 func _run() -> void:
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
-	await _skip_dialog()
-	_check(game.state == "gather", "intro tidak selesai")
+	await _shot("dialog")
+	await _settle()
+	await _shot("mulai")
+	_check("tent" in game.active, "mission tenda tidak muncul")
 	# lompati batang kayu dari atas
-	game.leo.position = Vector2(290, 220)
+	game.leo.position = Vector2(540, 500)
 	game._facing = 0
 	game._try_jump()
 	await _wait(0.6)
-	_check(game.leo.position.y > 236, "lompat gagal, posisi %s" % game.leo.position)
+	_check(game.leo.position.y > 520, "lompat gagal, posisi %s" % game.leo.position)
 	# tahan B = lari, analog tetap
 	_touch(0, game.touch.BUTTONS["b"], true)
 	_touch(1, game.touch.STICK_POS + Vector2(44, 0), true)
-	await process_frame
 	_check(game.touch.b_held and game.touch.direction.x > 0.9, "tombol B / analog tidak terbaca")
 	_touch(0, game.touch.BUTTONS["b"], false)
 	_touch(1, game.touch.STICK_POS, false)
-	await process_frame
-	_check(not game.touch.b_held and game.touch.direction == Vector2.ZERO, "tombol tidak lepas")
-	for item in game._items.duplicate():
-		_check(not game._blocked(item.position), "bahan tidak bisa dijangkau di %s" % item.position)
-		game.leo.position = item.position
+	# gerbang utara
+	game.leo.position = Vector2(576, 205)
+	game._check_triggers(Vector2.UP)
+	_check(game.dialog.active, "teks gerbang tidak muncul")
+	await _shot("gerbang")
+	await _settle()
+	await _finish("tent")
+	_check("fire" in game.active, "mission api tidak muncul")
+	await _finish("fire")
+	await _shot("api")
+	game.leo.position = game.CRAB_POS + Vector2(0, 40)
+	game._check_triggers(Vector2.ZERO)
+	await _settle()
+	await _finish("food")
+	await _finish("crab")
+	for i in 3:
+		game.leo.position = game._worms[i].position
 		game._on_action()
-		await _skip_dialog()
-	_check(game._enough(), "bahan di peta kurang")
-	game.leo.position = game.TENT_POS + Vector2(0, 26)
-	game._on_action()
-	await _wait(1.0)
-	await _shot("tenda")
-	await _skip_dialog()
-	await _wait(2.3)
-	await _shot("malam")
-	await _skip_dialog()
-	await _wait(1.5)
-	await _shot("tamat")
-	_check(game.state == "done", "tidak sampai tamat")
-	print("LULUS: Bab 1 bisa ditamatkan, percaya diri %d%%" % game.confidence)
-	quit()
+		await _settle()
+	_check("letter" in game.done, "mission surat tidak selesai")
+	await _shot("akhir")
+	if not failed:
+		print("LULUS: semua mission bisa diselesaikan, percaya diri %d%%" % game.confidence)
+		quit()

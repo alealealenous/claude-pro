@@ -1,48 +1,64 @@
 extends Node2D
-## Bab 1: Terdampar.
+## Freeplay di pantai, cerita berjalan lewat mission.
 
 const Story := preload("res://scripts/story.gd")
+const Missions := preload("res://scripts/missions.gd")
 const Dialog := preload("res://scripts/dialog.gd")
 const Touch := preload("res://scripts/touch.gd")
+const Wildlife := preload("res://scripts/wildlife.gd")
 
-const MAP := Vector2i(40, 23)  # dalam tile 16px
-const SHORE_Y := 19 * 16       # batas pasir dan laut
+const MAP := Vector2i(72, 46)  # dalam tile 16px
+const JUNGLE_ROWS := 11
+const SAND_ROW := 18
+const SHORE_Y := 38 * 16       # batas pasir dan laut
+const GATE_Y := 13 * 16        # lewat sini = menuju dalam pulau (belum dibuka)
 const WALK_SPEED := 60.0
 const RUN_SPEED := 115.0
 const WALK_STRIDE := 26.0  # jarak (piksel dunia) untuk satu putaran animasi
 const RUN_STRIDE := 42.0
 const COLS := 13           # per baris sprite: 1 diam, 6 jalan, 6 lari
-const NEED := {"wood": 6, "stone": 4, "leaf": 6}
-const LABEL := {"wood": "Kayu", "stone": "Batu", "leaf": "Daun"}
-const TENT_POS := Vector2(320, 170)
+const RESPAWN := 35.0
+const START := Vector2(540, 560)
+const TENT_POS := Vector2(576, 420)
+const FIRE_POS := Vector2(640, 444)
+const CRAB_POS := Vector2(760, 530)
 
-var inventory := {"wood": 0, "stone": 0, "leaf": 0}
+var inventory := {"wood": 0, "stone": 0, "leaf": 0, "shell": 0, "paper": 0}
 var confidence := 5
-var state := "intro"  # intro, gather, built, night, done
+var state := "scene"  # "play" = pemain bisa bergerak, "scene" = cerita berjalan
+var active: Array[String] = []
+var done: Array[String] = []
 
 var _items: Array[Sprite2D] = []
+var _worms: Array[Sprite2D] = []
 var _solids: Array[Vector2] = []
 var _logs: Array[Rect2] = []  # rintangan yang bisa dilompati
 var _jumping := false
-var _seen := {}
-var _after_dialog := Callable()
 var _facing := 0
 var _walk := 0.0
+var _step_count := 0
+var _gate_count := 0
+var _gate_cooldown := 0.0
+var _time := 0.0
 
 var leo := Sprite2D.new()
 var emote := Sprite2D.new()
 var tent := Sprite2D.new()
+var fire := Sprite2D.new()
 var camera := Camera2D.new()
 var world := Node2D.new()
 var dialog := Dialog.new()
 var touch := Touch.new()
+var wildlife := Wildlife.new()
 var shade := ColorRect.new()
+var hud := CanvasLayer.new()
 var hud_items := Label.new()
 var hud_goal := Label.new()
 var bar := ProgressBar.new()
 var hint := Label.new()
-var ending := Label.new()
+var toast := Label.new()
 var sfx := AudioStreamPlayer.new()
+var steps := AudioStreamPlayer.new()
 var ambient := AudioStreamPlayer.new()
 
 func _ready() -> void:
@@ -54,11 +70,26 @@ func _ready() -> void:
 	_build_leo()
 	_build_ui()
 	add_child(sfx)
+	steps.volume_db = -4
+	add_child(steps)
 	_start_ambient()
+	wildlife.world = world
+	wildlife.leo = leo
+	wildlife.shore_y = SHORE_Y
+	wildlife.map_w = MAP.x * 16
+	wildlife.holes = [CRAB_POS, Vector2(330, 540), Vector2(900, 470), Vector2(180, 450), Vector2(1010, 560)]
+	add_child(wildlife)
+	wildlife.setup()
 	dialog.line_started.connect(_on_line)
 	dialog.finished.connect(_on_dialog_finished)
 	touch.pressed.connect(_on_touch)
-	_say(Story.INTRO, _wake_up)
+	_intro()
+
+func _intro() -> void:
+	await _say(Story.INTRO)
+	_stand()
+	start_mission("tent")
+	state = "play"
 
 func _tex(name: String) -> Texture2D:
 	return load("res://assets/sprites/%s.png" % name)
@@ -66,7 +97,9 @@ func _tex(name: String) -> Texture2D:
 func _build_ground() -> void:
 	for x in MAP.x:
 		for y in MAP.y:
-			var kind := "grass" if y < 9 else ("sand" if y * 16 < SHORE_Y else "sea")
+			var kind := "jungle" if y < JUNGLE_ROWS else ("grass" if y < SAND_ROW else ("sand" if y * 16 < SHORE_Y else "sea"))
+			if x in [35, 36] and y < JUNGLE_ROWS:
+				kind = "sand"  # jalan setapak ke dalam pulau
 			var t := Sprite2D.new()
 			t.texture = _tex(kind)
 			t.centered = false
@@ -83,38 +116,76 @@ func _prop(name: String, pos: Vector2) -> Sprite2D:
 	return s
 
 func _build_props() -> void:
-	for p in [Vector2(70, 130), Vector2(150, 90), Vector2(240, 110), Vector2(430, 100), Vector2(520, 140), Vector2(590, 90), Vector2(40, 220), Vector2(600, 240), Vector2(330, 70)]:
-		_prop("palm", p)
-		_solids.append(p)
-	for p in [Vector2(290, 236), Vector2(130, 215), Vector2(450, 262)]:
+	# hutan rapat di utara, menyisakan jalan setapak di tengah
+	for i in 190:
+		var p := Vector2(randf_range(0, MAP.x * 16), randf_range(20, JUNGLE_ROWS * 16 + 8))
+		if absf(p.x - 576) > 34:
+			_prop("palm" if i % 3 == 0 else "bush", p)
+	for i in 26:
+		var p := Vector2(30 + i * 43 + randf_range(-12, 12), randf_range(230, 285))
+		if absf(p.x - 576) > 60:
+			_prop("palm", p)
+			_solids.append(p)
+	for i in 320:
+		var on_grass := i < 190
+		var p := Vector2(randf_range(10, MAP.x * 16 - 10), randf_range(196, 286) if on_grass else randf_range(300, SHORE_Y - 6))
+		var deco: String = ["tuft", "tuft", "flower", "bush"][i % 4] if on_grass else ["tuft", "starfish", "shell_deco", "tuft"][i % 4]
+		if deco == "shell_deco" or (deco == "bush" and i % 3 != 0):
+			continue
+		_prop(deco, p)
+	_prop("wreck", Vector2(480, 596))
+	_solids.append(Vector2(480, 594))
+	for p in [Vector2(540, 520), Vector2(420, 470), Vector2(720, 450), Vector2(300, 380), Vector2(860, 560)]:
 		_prop("log_h", p)
 		_logs.append(Rect2(p.x - 16, p.y - 9, 32, 9))
-	for p in [Vector2(232, 180), Vector2(430, 155)]:
+	for p in [Vector2(500, 450), Vector2(690, 370), Vector2(240, 520)]:
 		_prop("log_v", p)
 		_logs.append(Rect2(p.x - 6, p.y - 28, 12, 28))
-	_prop("wreck", Vector2(230, 300))
-	_solids.append(Vector2(230, 298))
 	tent.texture = _tex("tent_spot")
 	tent.position = TENT_POS
 	tent.offset = Vector2(0, -18)
 	world.add_child(tent)
-	var spots := {
-		"wood": [Vector2(180, 190), Vector2(100, 160), Vector2(410, 240), Vector2(470, 180), Vector2(130, 270), Vector2(550, 280), Vector2(280, 130)],
-		"stone": [Vector2(90, 280), Vector2(380, 285), Vector2(500, 230), Vector2(200, 135), Vector2(580, 180)],
-		"leaf": [Vector2(60, 100), Vector2(170, 120), Vector2(260, 80), Vector2(390, 130), Vector2(460, 90), Vector2(550, 120), Vector2(350, 220)],
-	}
-	for kind in spots:
-		for p in spots[kind]:
-			var item := _prop(kind, p)
-			item.set_meta("kind", kind)
-			_items.append(item)
+	fire.texture = _tex("fire_spot")
+	fire.position = FIRE_POS
+	fire.offset = Vector2(0, -7)
+	fire.visible = false
+	world.add_child(fire)
+	for spec in [["wood", 16, 300, 590], ["stone", 12, 310, 595], ["leaf", 16, 200, 420], ["shell", 14, 540, 600]]:
+		var placed := 0
+		while placed < spec[1]:
+			# separuh bahan di sekitar kemah supaya tidak perlu jalan jauh
+			var reach := 260.0 if placed % 2 == 0 else 560.0
+			var p := Vector2(clampf(576 + randf_range(-reach, reach), 20, MAP.x * 16 - 20), randf_range(spec[2], spec[3]))
+			if _clear(p):
+				_add_item(spec[0], p)
+				placed += 1
+	for p in [Vector2(620, 540), Vector2(360, 440), Vector2(820, 400), Vector2(200, 580), Vector2(980, 500), Vector2(450, 340)]:
+		var worm := _prop("worm", p)
+		worm.hframes = 2
+		_worms.append(worm)
+
+func _clear(p: Vector2) -> bool:
+	if p.distance_to(TENT_POS) < 50 or p.distance_to(FIRE_POS) < 30 or p.distance_to(CRAB_POS) < 30:
+		return false
+	for log_rect in _logs:
+		if log_rect.grow(10).has_point(p):
+			return false
+	for s in _solids:
+		if p.distance_to(s) < 28:
+			return false
+	return true
+
+func _add_item(kind: String, p: Vector2) -> void:
+	var item := _prop(kind, p)
+	item.set_meta("kind", kind)
+	_items.append(item)
 
 func _build_leo() -> void:
 	leo.texture = _tex("leo_lying")
-	leo.position = Vector2(290, 270)
 	leo.offset = Vector2(0, -24)
 	leo.scale = Vector2(0.5, 0.5)
 	world.add_child(leo)
+	leo.position = START
 	emote.position = Vector2(0, -74)
 	emote.visible = false
 	leo.add_child(emote)
@@ -131,10 +202,10 @@ func _stand() -> void:
 	leo.vframes = 4
 	leo.offset = Vector2(0, -32)
 
-func _wake_up() -> void:
-	_stand()
-	state = "gather"
-	_update_hud()
+func _outlined(label: Label) -> void:
+	label.add_theme_color_override("font_outline_color", Color("2b1e24"))
+	label.add_theme_constant_override("outline_size", 6)
+	hud.add_child(label)
 
 func _build_ui() -> void:
 	var night_layer := CanvasLayer.new()
@@ -145,35 +216,34 @@ func _build_ui() -> void:
 	night_layer.add_child(shade)
 	add_child(night_layer)
 
-	var hud := CanvasLayer.new()
 	hud.layer = 3
 	add_child(hud)
-	for label in [hud_items, hud_goal, hint, ending]:
-		label.add_theme_color_override("font_outline_color", Color("2b1e24"))
-		label.add_theme_constant_override("outline_size", 6)
-		hud.add_child(label)
-	hud_items.position = Vector2(12, 8)
-	hud_goal.position = Vector2(12, 32)
 	var caption := Label.new()
 	caption.text = "Percaya diri"
-	caption.position = Vector2(480, 8)
-	caption.add_theme_color_override("font_outline_color", Color("2b1e24"))
-	caption.add_theme_constant_override("outline_size", 6)
-	hud.add_child(caption)
-	bar.position = Vector2(480, 34)
-	bar.size = Vector2(146, 12)
+	for label in [hud_items, hud_goal, hint, toast, caption]:
+		_outlined(label)
+	hud_goal.position = Vector2(10, 6)
+	hud_goal.add_theme_font_size_override("font_size", 13)
+	caption.position = Vector2(500, 6)
+	caption.add_theme_font_size_override("font_size", 13)
+	hud_items.position = Vector2(500, 44)
+	hud_items.add_theme_font_size_override("font_size", 13)
+	bar.position = Vector2(500, 28)
+	bar.size = Vector2(130, 10)
 	bar.show_percentage = false
 	bar.value = confidence
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Color("ffcf6b")
 	bar.add_theme_stylebox_override("fill", fill)
 	hud.add_child(bar)
-	hint.position = Vector2(0, 318)
-	hint.size = Vector2(640, 24)
+	hint.position = Vector2(140, 330)
+	hint.size = Vector2(330, 24)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ending.position = Vector2(0, 120)
-	ending.size = Vector2(640, 120)
-	ending.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.position = Vector2(0, 90)
+	toast.size = Vector2(640, 30)
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.add_theme_color_override("font_color", Color("ffcf6b"))
+	toast.modulate.a = 0.0
 	add_child(dialog)
 	add_child(touch)
 
@@ -198,11 +268,13 @@ func _show_emote(mood: String) -> void:
 	emote.scale = Vector2(0.4, 0.4)
 	create_tween().tween_property(emote, "scale", Vector2(2, 2), 0.25).set_trans(Tween.TRANS_BACK)
 
-func _say(lines: Array, after := Callable()) -> void:
-	_after_dialog = after
+## Tampilkan dialog. Pakai "await _say(...)" untuk menunggu sampai selesai.
+func _say(lines: Array) -> void:
+	state = "scene"
 	hint.visible = false
-	touch.visible = false
+	hud.visible = false
 	dialog.play(lines)
+	await dialog.finished
 
 func _on_line(who: String, mood: String) -> void:
 	if who == "leo":
@@ -212,40 +284,74 @@ func _on_line(who: String, mood: String) -> void:
 
 func _on_dialog_finished() -> void:
 	emote.visible = false
-	touch.visible = true
-	var next := _after_dialog
-	_after_dialog = Callable()
-	if next.is_valid():
-		next.call()
+	hud.visible = true
 
 func _boost(amount: int) -> void:
 	confidence = mini(confidence + amount, 100)
 	create_tween().tween_property(bar, "value", float(confidence), 0.4)
 
-func _enough() -> bool:
-	for kind in NEED:
-		if inventory[kind] < NEED[kind]:
+func _announce(text: String) -> void:
+	toast.text = text
+	var tween := create_tween()
+	tween.tween_property(toast, "modulate:a", 1.0, 0.2)
+	tween.tween_interval(2.2)
+	tween.tween_property(toast, "modulate:a", 0.0, 0.5)
+
+func start_mission(id: String) -> void:
+	if id in active or id in done:
+		return
+	active.append(id)
+	if id == "fire":
+		fire.visible = true
+	var tag := "Mission opsional" if Missions.LIST[id].optional else "Mission baru"
+	_announce("%s: %s" % [tag, Missions.LIST[id].title])
+	_sound("mission")
+	_update_hud()
+
+func _ready_for(id: String) -> bool:
+	var need: Dictionary = Missions.LIST[id].need
+	for kind in need:
+		if inventory[kind] < need[kind]:
 			return false
 	return true
 
 func _update_hud() -> void:
-	var parts: Array[String] = []
-	for kind in NEED:
-		parts.append("%s %d/%d" % [LABEL[kind], inventory[kind], NEED[kind]])
-	hud_items.text = "   ".join(parts) if state == "gather" else ""
-	if state == "gather":
-		hud_goal.text = "Bangun tenda di tanah bertanda" if _enough() else "Kumpulin bahan buat tenda"
-	else:
-		hud_goal.text = ""
+	var bag: Array[String] = []
+	for kind in inventory:
+		if inventory[kind] > 0:
+			bag.append("%s %d" % [Missions.LABEL[kind], inventory[kind]])
+	hud_items.text = "\n".join(bag)
+	var lines: Array[String] = []
+	for id in active:
+		var m: Dictionary = Missions.LIST[id]
+		lines.append("%s%s" % [m.title, "  (opsional)" if m.optional else ""])
+		var parts: Array[String] = []
+		for kind in m.need:
+			parts.append("%s %d/%d" % [Missions.LABEL[kind], mini(inventory[kind], m.need[kind]), m.need[kind]])
+		if _ready_for(id) and m.at != "":
+			parts.append("> " + Missions.PLACE[m.at])
+		lines.append("  " + "  ".join(parts))
+	hud_goal.text = "\n".join(lines)
 
-func _nearest_item() -> Sprite2D:
-	for item in _items:
-		if item.position.distance_to(leo.position) < 22:
-			return item
+func _nearest(list: Array[Sprite2D]) -> Sprite2D:
+	for node in list:
+		if node.visible and node.position.distance_to(leo.position) < 22:
+			return node
 	return null
 
-func _near_tent() -> bool:
-	return leo.position.distance_to(TENT_POS) < 40
+func _place_position(place: String) -> Vector2:
+	return {"tent": TENT_POS, "fire": FIRE_POS, "crab": CRAB_POS}[place]
+
+## Mission aktif yang tempat penyelesaiannya ada di dekat Leo. Yang bahannya cukup didahulukan.
+func _mission_here() -> String:
+	var found := ""
+	for id in active:
+		var place: String = Missions.LIST[id].at
+		if place != "" and leo.position.distance_to(_place_position(place)) < 40:
+			if _ready_for(id):
+				return id
+			found = id
+	return found
 
 func _on_touch(button: String) -> void:
 	if dialog.active:
@@ -271,7 +377,7 @@ func _jump_target() -> Vector2:
 	return Vector2.INF
 
 func _try_jump() -> void:
-	if state != "gather" or _jumping:
+	if state != "play" or _jumping:
 		return
 	var land := _jump_target()
 	if land == Vector2.INF:
@@ -289,64 +395,129 @@ func _try_jump() -> void:
 	_jumping = false
 
 func _on_action() -> void:
-	if dialog.active:
+	if state != "play" or _jumping:
 		return
-	if state == "done":
-		get_tree().reload_current_scene()
-		return
-	if state != "gather" or _jumping:
-		return
-	var item := _nearest_item()
+	var item := _nearest(_items)
+	var worm := _nearest(_worms)
+	var id := _mission_here()
 	if item:
 		_pick(item)
-	elif _near_tent():
-		if _enough():
-			_build_tent()
+	elif worm:
+		_dig(worm)
+	elif id != "":
+		if _ready_for(id):
+			_complete(id)
 		else:
-			_say(Story.NOT_ENOUGH)
+			await _say(Story.NOT_ENOUGH)
+			state = "play"
 
 func _pick(item: Sprite2D) -> void:
 	var kind: String = item.get_meta("kind")
-	var had_enough := _enough()
+	var spot := item.position
 	inventory[kind] += 1
 	_items.erase(item)
 	item.queue_free()
 	_sound("pickup")
-	_boost(2)
+	_float_text("+1 " + Missions.LABEL[kind], spot)
 	_update_hud()
-	if _enough() and not had_enough:
-		_say(Story.ALL_GATHERED)
-	elif not _seen.has(kind):
-		_say(Story.FIRST_PICK[kind])
-	_seen[kind] = true
+	# bahan tumbuh lagi setelah beberapa saat
+	get_tree().create_timer(RESPAWN).timeout.connect(_add_item.bind(kind, spot))
 
-func _build_tent() -> void:
-	state = "built"
-	tent.texture = _tex("tent")
-	_solids.append(TENT_POS + Vector2(0, -6))
-	leo.position = TENT_POS + Vector2(0, 26)
-	leo.frame = COLS
-	_facing = 1
+func _float_text(text: String, at: Vector2) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 8)
+	label.add_theme_color_override("font_outline_color", Color("2b1e24"))
+	label.add_theme_constant_override("outline_size", 3)
+	label.position = at + Vector2(-14, -26)
+	label.z_index = 10
+	add_child(label)
+	var tween := label.create_tween()
+	tween.tween_property(label, "position:y", label.position.y - 16, 0.7)
+	tween.tween_callback(label.queue_free)
+
+func _dig(worm: Sprite2D) -> void:
+	_sound("step1")
+	worm.visible = false
+	get_tree().create_timer(RESPAWN).timeout.connect(func() -> void: worm.visible = true)
+	if "letter" in done:
+		_float_text("Cacing!", worm.position)
+		return
+	inventory.paper += 1
+	_sound("pickup")
+	_float_text("+1 Sobekan", worm.position)
+	if not "letter" in active:
+		await _say(Story.LETTER_START)
+		state = "play"
+		start_mission("letter")
+	_update_hud()
+	if _ready_for("letter"):
+		_complete("letter")
+
+func _complete(id: String) -> void:
+	state = "scene"
+	for kind in Missions.LIST[id].need:
+		inventory[kind] -= Missions.LIST[id].need[kind]
+	active.erase(id)
+	done.append(id)
+	_update_hud()
 	_sound("build")
-	for kind in NEED:
-		inventory[kind] -= NEED[kind]
-	_boost(30)
-	_update_hud()
+	_boost(8 if Missions.LIST[id].optional else 20)
+	if id == "tent":
+		tent.texture = _tex("tent")
+		_solids.append(TENT_POS + Vector2(0, -6))
+		leo.position = TENT_POS + Vector2(0, 26)
+		_facing = 1
+		leo.frame = COLS
+	elif id == "fire":
+		fire.texture = _tex("fire")
+		fire.hframes = 2
+		fire.offset = Vector2(0, -10)
 	await get_tree().create_timer(0.8).timeout
-	_say(Story.BUILT, _fall_night)
+	_announce("Mission selesai: " + Missions.LIST[id].title)
+	match id:
+		"tent":
+			await _say(Story.BUILT)
+			await _night()
+			start_mission("fire")
+			await _say(Story.FIRE_START)
+		"fire":
+			await _say(Story.FIRE_DONE)
+			await _say(Story.FOOD_START)
+			start_mission("food")
+		"food":
+			await _say(Story.FOOD_DONE)
+			await _say(Story.NO_FARM_YET)
+		"letter":
+			await _say(Story.LETTER_DONE)
+		"crab":
+			await _say(Story.CRAB_DONE)
+	state = "play"
 
-func _fall_night() -> void:
-	state = "night"
+## Malam berlalu, lalu pagi.
+func _night() -> void:
+	state = "scene"
 	leo.frame = 0
-	create_tween().tween_property(shade, "color:a", 0.6, 2.0)
-	await get_tree().create_timer(2.0).timeout
-	_say(Story.NIGHT, _finish)
+	create_tween().tween_property(shade, "color:a", 0.6, 1.5)
+	await get_tree().create_timer(1.5).timeout
+	await _say(Story.NIGHT)
+	state = "scene"
+	create_tween().tween_property(shade, "color:a", 0.0, 1.5)
+	await get_tree().create_timer(1.5).timeout
 
-func _finish() -> void:
-	state = "done"
-	_boost(10)
-	create_tween().tween_property(shade, "color:a", 0.85, 1.0)
-	ending.text = "BAB 1 SELESAI\n\nPercaya diri Leo: %d%%\n\nTekan A buat main lagi" % confidence
+## Kejadian yang memicu cerita saat Leo mendekati sesuatu.
+func _check_triggers(dir: Vector2) -> void:
+	if leo.position.y < GATE_Y and dir.y < -0.3 and _gate_cooldown <= 0.0:
+		_gate_cooldown = 3.0
+		var lines: Array = Story.GATE[_gate_count % Story.GATE.size()]
+		_gate_count += 1
+		await _say(lines)
+		leo.position.y = GATE_Y + 6
+		state = "play"
+	elif "tent" in done and not "crab" in active and not "crab" in done and leo.position.distance_to(CRAB_POS) < 60:
+		await _say(Story.CRAB_START)
+		state = "play"
+		start_mission("crab")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -359,7 +530,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_action()
 
 func _blocked(pos: Vector2) -> bool:
-	if pos.x < 8 or pos.x > MAP.x * 16 - 8 or pos.y < 40 or pos.y > SHORE_Y + 4:
+	if pos.x < 8 or pos.x > MAP.x * 16 - 8 or pos.y < GATE_Y - 6 or pos.y > SHORE_Y + 4:
 		return true
 	for s in _solids:
 		var wide := 22.0 if s.distance_to(TENT_POS) < 10 else 9.0
@@ -371,9 +542,15 @@ func _blocked(pos: Vector2) -> bool:
 	return false
 
 func _process(delta: float) -> void:
+	_time += delta
+	_gate_cooldown -= delta
+	for worm in _worms:
+		worm.frame = int(_time * 3) % 2
+	if fire.hframes == 2:
+		fire.frame = int(_time * 6) % 2
 	if _jumping:
 		return
-	if state != "gather" or dialog.active:
+	if state != "play" or dialog.active:
 		if leo.hframes == COLS:
 			leo.frame = _facing * COLS
 		return
@@ -401,14 +578,29 @@ func _process(delta: float) -> void:
 		# Frame mengikuti jarak tempuh, jadi kaki tidak meluncur.
 		_walk = fposmod(_walk + moved / (RUN_STRIDE if running else WALK_STRIDE), 1.0)
 		leo.frame = _facing * COLS + (7 if running else 1) + int(_walk * 6) % 6
+		var foot := int(_walk * 2)  # dua pijakan tiap putaran
+		if foot != _step_count:
+			_step_count = foot
+			steps.stream = load("res://assets/sounds/step%d.wav" % (foot + 1))
+			steps.pitch_scale = randf_range(0.9, 1.1)
+			steps.play()
 	else:
 		_walk = 0.0
 		leo.frame = _facing * COLS
-	var item := _nearest_item()
+	_update_hint()
+	_check_triggers(dir)
+
+func _update_hint() -> void:
+	var item := _nearest(_items)
+	var id := _mission_here()
+	var text := ""
 	if item:
-		hint.text = "A / Spasi: ambil %s" % LABEL[item.get_meta("kind")].to_lower()
-	elif _near_tent():
-		hint.text = "A / Spasi: bangun tenda"
+		text = "A: ambil %s" % Missions.LABEL[item.get_meta("kind")].to_lower()
+	elif _nearest(_worms):
+		text = "A: gali"
+	elif id != "":
+		text = "A: " + Missions.PLACE[Missions.LIST[id].at]
 	elif _jump_target() != Vector2.INF:
-		hint.text = "B / Shift: lompat"
-	hint.visible = item != null or _near_tent() or _jump_target() != Vector2.INF
+		text = "B: lompat"
+	hint.text = text
+	hint.visible = text != ""

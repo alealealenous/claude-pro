@@ -17,7 +17,7 @@ var _knob := Vector2.ZERO
 var _pad := Node2D.new()
 
 func _ready() -> void:
-	layer = 4
+	layer = 6
 	add_child(_pad)
 	_pad.draw.connect(_draw_pad)
 

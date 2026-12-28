@@ -1,6 +1,8 @@
 # Leo: Pulau Antah Berantah
 
-RPG cerita pixel art (Godot 4.4, target web). Bab 1: Leo terdampar dan membangun tenda pertamanya.
+RPG cerita pixel art (Godot 4.4, target web). Freeplay dengan mission: Leo terdampar dan pelan-pelan membangun hidupnya.
+
+Menambah mission: `scripts/missions.gd` (data), `scripts/story.gd` (teks), pemicunya di `scripts/main.gd`.
 
 Kontrol: WASD/panah untuk jalan, Spasi/E untuk ambil, Shift/K untuk lari atau lompat. Di HP: analog di kiri, tombol A untuk ambil, B untuk lari (tahan) atau lompat (kalau ada rintangan di depan).
 
