@@ -1,7 +1,7 @@
 """Membuat semua sprite pixel dan suara game. Jalankan: python3 tools/make_assets.py"""
 import math, random, struct, wave
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent / "assets"
 SPR, SND = ROOT / "sprites", ROOT / "sounds"
@@ -669,3 +669,114 @@ icon("bamboo", lambda d: (d.rectangle((3, 3, 6, 14), fill=BAMBOO), d.rectangle((
 icon("vine", lambda d: (d.arc((2, 3, 13, 13), 0, 360, fill=(120, 170, 80, 255), width=2), d.arc((5, 6, 11, 11), 0, 360, fill=(96, 140, 66, 255), width=1)))
 icon("fish", lambda d: (d.ellipse((2, 5, 11, 11), fill=(110, 170, 220, 255)), d.polygon([(10, 8), (14, 4), (14, 12)], fill=(90, 140, 200, 255)), d.point((4, 7), fill=OUT)))
 save("chop", [s * 1.6 for s in voice(0.12, 180, 90, 0.6, breath=0.5)])
+
+# ---- layar judul: huruf pixel, pemandangan senja, ikon zoom ----
+GLYPHS = {
+	"A": "01110 10001 10001 11111 10001 10001 10001", "D": "11110 10001 10001 10001 10001 10001 11110",
+	"E": "11111 10000 10000 11110 10000 10000 11111", "F": "11111 10000 10000 11110 10000 10000 10000",
+	"H": "10001 10001 10001 11111 10001 10001 10001", "I": "11111 00100 00100 00100 00100 00100 11111",
+	"L": "10000 10000 10000 10000 10000 10000 11111", "M": "10001 11011 10101 10101 10001 10001 10001",
+	"N": "10001 11001 10101 10011 10001 10001 10001", "O": "01110 10001 10001 10001 10001 10001 01110",
+	"P": "11110 10001 10001 11110 10000 10000 10000", "R": "11110 10001 10001 11110 10100 10010 10001",
+	"S": "01111 10000 10000 01110 00001 00001 11110", "T": "11111 00100 00100 00100 00100 00100 00100",
+	"&": "01100 10010 10100 01000 10101 10010 01101", " ": "000 000 000 000 000 000 000",
+}
+
+def word(text, scale, top, bottom, edge=3):
+    """Tulisan pixel dengan gradasi, garis tepi tebal, dan bayangan."""
+    rows = [GLYPHS[c].split() for c in text]
+    width = sum(len(r[0]) + 1 for r in rows) - 1
+    w, h = width * scale + edge * 2, 7 * scale + edge * 2 + 4
+    mask = Image.new("L", (w, h), 0)
+    md, x = ImageDraw.Draw(mask), edge
+    for r in rows:
+        for gy, line in enumerate(r):
+            for gx, bit in enumerate(line):
+                if bit == "1":
+                    md.rectangle((x + gx * scale, edge + gy * scale, x + (gx + 1) * scale - 1, edge + (gy + 1) * scale - 1), fill=255)
+        x += (len(r[0]) + 1) * scale
+    fat = mask.filter(ImageFilter.MaxFilter(edge * 2 + 1))
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    img.paste((24, 12, 36, 160), (0, 4), fat)
+    img.paste((52, 26, 48, 255), (0, 0), fat)
+    fill = Image.new("RGBA", (w, h))
+    fd = ImageDraw.Draw(fill)
+    for y in range(h):
+        k = min(1.0, max(0.0, (y - edge) / (7 * scale - 1)))
+        fd.line((0, y, w, y), fill=tuple(int(a + (b - a) * k) for a, b in zip(top, bottom)) + (255,))
+    fd.rectangle((0, edge, w, edge + max(1, scale // 2) - 1), fill=(255, 250, 220, 255))
+    img.paste(fill, (0, 0), mask)
+    return img
+
+def title_logo():
+    big = word("THE LITTLE PROOF", 5, (255, 228, 140), (232, 130, 62))
+    sub_ = word("STORIES OF LEO & HIS MIND", 2, (235, 224, 255), (170, 146, 236), 2)
+    big.save(SPR / "title_logo.png")
+    sub_.save(SPR / "title_sub.png")
+
+def title_scene():
+    w, h, horizon = 480, 180, 116
+    img = Image.new("RGBA", (w, h))
+    d = ImageDraw.Draw(img)
+    stops = [(0, (20, 16, 52)), (48, (70, 40, 106)), (80, (164, 70, 120)), (100, (232, 112, 94)), (horizon, (255, 188, 104))]
+    def sky_at(y):
+        for (a, ca), (b, cb) in zip(stops, stops[1:]):
+            if y <= b:
+                k = (y - a) / (b - a)
+                return tuple(int(p + (q - p) * k) for p, q in zip(ca, cb))
+        return stops[-1][1]
+    for y in range(horizon):
+        for x in range(w):
+            jitter = ((x * 2 + y * 3) % 4) - 1.5  # dithering halus
+            d.point((x, y), fill=sky_at(max(0, min(horizon, int(y + jitter * 1.6)))) + (255,))
+    for i in range(110):
+        x, y = random.randrange(w), random.randrange(56)
+        d.point((x, y), fill=(255, 250, 230, 255 if i % 3 == 0 else 150))
+    d.pieslice((206, horizon - 26, 258, horizon + 26), 180, 360, fill=(255, 226, 150, 255))
+    d.pieslice((216, horizon - 17, 248, horizon + 17), 180, 360, fill=(255, 244, 200, 255))
+    for cx, cy, cw in ((196, 88, 26), (300, 70, 36), (420, 90, 46)):
+        d.ellipse((cx - cw, cy - 4, cx + cw, cy + 4), fill=(222, 120, 130, 255))
+        d.ellipse((cx - cw // 2, cy - 9, cx + cw // 3, cy + 2), fill=(240, 146, 134, 255))
+    d.polygon([(292, horizon), (330, 92), (350, 97), (372, 74), (396, 90), (420, 84), (466, horizon)], fill=(66, 36, 86, 255))
+    d.polygon([(322, horizon), (362, 100), (398, 104), (448, 96), (480, horizon)], fill=(46, 28, 66, 255))
+    for px_, py in ((330, 94), (408, 88), (444, 98)):
+        d.line((px_, horizon, px_ + 3, py), fill=(36, 20, 52, 255), width=2)
+        for dx, dy in ((-11, 3), (-8, -5), (1, -8), (10, -4), (12, 4)):
+            d.line((px_ + 3, py, px_ + 3 + dx, py + dy), fill=(36, 20, 52, 255), width=2)
+    for y in range(horizon, h):
+        k = (y - horizon) / (h - horizon)
+        d.line((0, y, w, y), fill=(int(120 - 90 * k), int(78 - 40 * k), int(128 - 40 * k), 255))
+    # pantai di kiri bawah
+    d.polygon([(0, 140), (60, 146), (130, 152), (188, 163), (222, h), (0, h)], fill=(142, 92, 84, 255))
+    d.polygon([(0, 148), (70, 154), (140, 162), (190, h), (0, h)], fill=(112, 70, 74, 255))
+    d.line([(0, 140), (60, 146), (130, 152), (188, 163), (222, h)], fill=(255, 210, 170, 255), width=2)
+    for i in range(70):
+        x, y = random.randrange(0, 180), random.randrange(152, h)
+        d.point((x, y), fill=(160, 108, 92, 255))
+    # tenda dan batang pohon
+    d.polygon([(96, 154), (120, 128), (146, 156)], fill=(90, 62, 82, 255), outline=(30, 16, 38, 255))
+    d.polygon([(112, 155), (120, 140), (129, 156)], fill=(40, 22, 44, 255))
+    d.line((120, 128, 146, 156), fill=(255, 170, 110, 255))
+    d.rectangle((143, 166, 178, 172), fill=(66, 40, 52, 255), outline=(30, 16, 38, 255))
+    # Leo duduk membelakangi, menatap laut
+    d.ellipse((151, 138, 171, 157), fill=(40, 24, 34, 255))
+    d.polygon([(154, 139), (160, 133), (164, 140)], fill=(40, 24, 34, 255))
+    d.polygon([(149, 169), (152, 156), (170, 156), (174, 169)], fill=(150, 156, 190, 255), outline=(30, 16, 38, 255))
+    d.line((170, 156, 174, 169), fill=(255, 190, 130, 255))
+    d.line((171, 145, 170, 152), fill=(255, 190, 130, 255))
+    d.line((155, 160, 167, 160), fill=(56, 214, 226, 255))
+    img.save(SPR / "title_bg.png")
+
+title_logo()
+title_scene()
+def lens(d, plus):
+    d.line((9, 9, 14, 14), fill=OUT, width=3)
+    d.ellipse((1, 1, 11, 11), fill=(206, 232, 244, 255), outline=OUT)
+    d.line((4, 6, 8, 6), fill=OUT)
+    if plus:
+        d.line((6, 4, 6, 8), fill=OUT)
+
+icon("zoom_in", lambda d: lens(d, True))
+icon("zoom_out", lambda d: lens(d, False))
+song("music_title", 0.72, [(3, 7, 10), (-2, 2, 5), (-4, 0, 3), (-2, 2, 5)],
+     [(0, 22, 2), (2, 19, 1), (3, 17, 1), (4, 14, 3), (8, 15, 2), (10, 19, 1), (11, 22, 1), (12, 26, 3)], lead_vol=0.26, decay=1.3)

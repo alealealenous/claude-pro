@@ -70,6 +70,11 @@ var emote := Sprite2D.new()
 var tent := Sprite2D.new()
 var fire := Sprite2D.new()
 var camera := Camera2D.new()
+const ZOOMS := [1.3, 1.6, 2.0, 2.5]
+const SETTINGS := "user://setelan.cfg"
+var zoom_level := 1
+var _fingers := {}  # dua jari di area kosong untuk cubit-zoom
+var _pinch := 0.0
 var world := Node2D.new()
 var dialog := Dialog.new()
 var touch := Touch.new()
@@ -138,9 +143,10 @@ func _ready() -> void:
 	hud.visible = false
 	touch.visible = false
 	menu.show_menu(Save.exists())
-	music.base("day")
+	music.base("title")
 
 func _on_menu(choice: String) -> void:
+	music.base("day")
 	hud.visible = true
 	touch.visible = true
 	if choice == "continue":
@@ -343,7 +349,10 @@ func _build_leo() -> void:
 	emote.position = Vector2(0, -74)
 	emote.visible = false
 	leo.add_child(emote)
-	camera.zoom = Vector2(2.5, 2.5)
+	var settings := ConfigFile.new()
+	if settings.load(SETTINGS) == OK:
+		zoom_level = clampi(int(settings.get_value("layar", "zoom", zoom_level)), 0, ZOOMS.size() - 1)
+	camera.zoom = Vector2.ONE * ZOOMS[zoom_level]
 	camera.limit_left = 0
 	camera.limit_top = 0
 	camera.limit_right = MAP.x * 16
@@ -804,7 +813,49 @@ func _check_triggers(dir: Vector2) -> void:
 		state = "play"
 		start_mission("crab")
 
+## Dekatkan (1) atau jauhkan (-1) kamera; pilihan diingat.
+func zoom_by(step: int) -> void:
+	var next := clampi(zoom_level + step, 0, ZOOMS.size() - 1)
+	if next == zoom_level:
+		return
+	zoom_level = next
+	create_tween().tween_property(camera, "zoom", Vector2.ONE * ZOOMS[zoom_level], 0.2)
+	var settings := ConfigFile.new()
+	settings.set_value("layar", "zoom", zoom_level)
+	settings.save(SETTINGS)
+
+func _pinch_zoom(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var view := Screen.size(self)
+		var free: bool = event.position.distance_to(touch.stick_pos) > 90 and event.position.x < view.x - 170
+		if event.pressed and free:
+			_fingers[event.index] = event.position
+		else:
+			_fingers.erase(event.index)
+		_pinch = 0.0
+	elif event is InputEventScreenDrag and _fingers.has(event.index):
+		_fingers[event.index] = event.position
+		if _fingers.size() != 2 or state != "play":
+			return
+		var gap: float = _fingers.values()[0].distance_to(_fingers.values()[1])
+		if _pinch == 0.0:
+			_pinch = gap
+		elif gap > _pinch * 1.25:
+			zoom_by(1)
+			_pinch = gap
+		elif gap < _pinch * 0.8:
+			zoom_by(-1)
+			_pinch = gap
+
 func _unhandled_input(event: InputEvent) -> void:
+	_pinch_zoom(event)
+	if state == "play":
+		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			zoom_by(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+		elif event is InputEventKey and event.pressed and event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
+			zoom_by(1)
+		elif event is InputEventKey and event.pressed and event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
+			zoom_by(-1)
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_A, KEY_SPACE, KEY_ENTER]:
 			if dialog.active:

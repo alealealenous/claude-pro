@@ -1,6 +1,6 @@
 # Rencana cerita The Little Proof (berisi spoiler)
 
-**Sub-judul:** *A War Within*. Leo melawan suara di kepalanya sendiri, dan tiap hal kecil yang dia bangun jadi bukti bahwa dia bisa.
+**Sub-judul:** *Stories of Leo & His Mind*. Leo melawan suara di kepalanya sendiri, dan tiap hal kecil yang dia bangun jadi bukti bahwa dia bisa.
 
 ## Arah cerita
 - Leo berani tampil dan menghapus stigma orang terhadapnya.

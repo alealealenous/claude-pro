@@ -251,6 +251,17 @@ func _run() -> void:
 	_check(game.sky.season == 2 and game.animals.is_tame(game.animals.list[0]), "musim atau hewan tidak kembali")
 	_check(game.state == "play" and game.leo.position == Vector2(600, 320), "posisi tidak kembali")
 	_check(game.tent.texture.resource_path.ends_with("tent.png") and game.fire.hframes == 2, "camp tidak kembali")
+	# zoom lewat tombol
+	game.state = "play"
+	var level: int = game.zoom_level
+	_touch_hud(game.hud.zoom_rect(1).get_center())
+	_check(game.zoom_level == level + 1, "tombol zoom in tidak jalan")
+	_touch_hud(game.hud.zoom_rect(-1).get_center())
+	_touch_hud(game.hud.zoom_rect(-1).get_center())
+	await _wait(0.5)
+	await _shot("zoomout")
+	_check(game.zoom_level == level - 1, "tombol zoom out tidak jalan")
+	_touch_hud(game.hud.zoom_rect(1).get_center())
 	# tombol Simpan & Keluar: kembali ke layar judul, progres tetap ada
 	current_scene = game
 	var kept: int = game.confidence

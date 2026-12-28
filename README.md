@@ -1,6 +1,6 @@
 # The Little Proof
 
-*A War Within*
+*Stories of Leo & His Mind*
 
 RPG cerita pixel art (Godot 4.4, target web). Freeplay dengan mission: Leo terdampar dan pelan-pelan membangun hidupnya.
 

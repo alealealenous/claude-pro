@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Badge ikon di layar, plus menu pop-up (Leo, Tas, Mission). Game berhenti selama menu terbuka.
 
 const ICONS := ["wood", "stone", "leaf", "shell", "paper", "worm", "tent", "fire", "food", "letter", "crab", "friend",
-	"bag", "list", "close", "sun", "cloud", "rain", "snow", "spring", "summer", "autumn", "winter", "star", "heart", "no", "calendar", "sleep", "knife", "axe", "rod", "bamboo", "vine", "fish"]
+	"bag", "list", "close", "sun", "cloud", "rain", "snow", "spring", "summer", "autumn", "winter", "star", "heart", "no", "calendar", "sleep", "knife", "axe", "rod", "bamboo", "vine", "fish", "zoom_in", "zoom_out"]
 const WEATHER_ICON := {"clear": "sun", "cloudy": "cloud", "rain": "rain", "snow": "snow"}
 const SEASON_ICON := ["spring", "summer", "autumn", "winter"]
 const PANEL := Rect2(100, 62, 440, 262)
@@ -36,6 +36,10 @@ func _ready() -> void:
 		_icons[id] = load("res://assets/sprites/icons/%s.png" % id)
 	add_child(_pad)
 	_pad.draw.connect(_draw_hud)
+
+## Tombol zoom di bawah tombol tas: 1 = dekatkan, -1 = jauhkan.
+func zoom_rect(step: int) -> Rect2:
+	return Rect2(menu_button.position + Vector2(4, 50 if step > 0 else 90), Vector2(34, 34))
 
 func toast(icon: String, text: String = "!") -> void:
 	_toast_icon = icon
@@ -85,6 +89,11 @@ func _input(event: InputEvent) -> void:
 		elif menu_button.grow(4).has_point(event.position):
 			get_viewport().set_input_as_handled()
 			toggle()
+		elif game.state == "play":
+			for step in [1, -1]:
+				if zoom_rect(step).grow(3).has_point(event.position):
+					get_viewport().set_input_as_handled()
+					game.zoom_by(step)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_E, KEY_ESCAPE, KEY_TAB]:
 			get_viewport().set_input_as_handled()
@@ -167,6 +176,11 @@ func _text_width(text: String, size: int) -> float:
 	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 func _draw_hud() -> void:
+	if not open and game.state == "play":
+		for step in [1, -1]:
+			var rect := zoom_rect(step)
+			_box(rect, PAPER, EDGE, 2, 8)
+			_icon("zoom_in" if step > 0 else "zoom_out", rect.position + Vector2(5, 5), 24)
 	if game == null:
 		return
 	if open:
