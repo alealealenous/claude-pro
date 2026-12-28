@@ -1,0 +1,53 @@
+name: Online-in game
+
+on:
+  push:
+    branches: [claude/determined-edison-ciftuh, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: 4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang Godot
+        run: |
+          BASE=https://github.com/godotengine/godot/releases/download/$VERSION-stable
+          curl -sSfL -o godot.zip $BASE/Godot_v$VERSION-stable_linux.x86_64.zip
+          curl -sSfL -o templates.tpz $BASE/Godot_v$VERSION-stable_export_templates.tpz
+          unzip -q godot.zip -d /tmp/godot
+          DIR=$HOME/.local/share/godot/export_templates/$VERSION.stable
+          mkdir -p $DIR
+          unzip -qj templates.tpz 'templates/web_nothreads_*' templates/version.txt -d $DIR
+          rm godot.zip templates.tpz
+      - name: Ekspor web
+        run: |
+          GODOT=/tmp/godot/Godot_v$VERSION-stable_linux.x86_64
+          mkdir -p build/web
+          $GODOT --headless --import
+          $GODOT --headless --export-release Web build/web/index.html
+          test -s build/web/index.wasm && test -s build/web/index.pck
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
