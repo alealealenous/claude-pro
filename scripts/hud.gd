@@ -43,7 +43,7 @@ func toggle() -> void:
 	if open:
 		open = false
 		game.state = _state_before
-	elif game.state == "play" and not game.dialog.active:
+	elif game.state in ["play", "inside"] and not game.dialog.active:
 		open = true
 		_state_before = game.state
 		game.state = "paused"

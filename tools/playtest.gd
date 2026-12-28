@@ -136,6 +136,17 @@ func _run() -> void:
 		await _settle()
 		await _shot("musim%d" % s)
 	game.sky.restore(2, 100.0)
+	# masuk tenda: waktu berhenti, lalu keluar
+	game.leo.position = game.TENT_POS + Vector2(0, 26)
+	game._on_action()
+	_check(game.state == "inside" and game.interior.open, "tidak bisa masuk tenda")
+	var before: float = game.sky.elapsed
+	await _wait(1.0)
+	_check(game.sky.elapsed == before, "waktu tidak berhenti di dalam tenda")
+	await _shot("dalam")
+	game.interior._leo.position = game.interior.DOOR
+	game._on_action()
+	_check(game.state == "play" and not game.interior.open, "tidak bisa keluar tenda")
 	# menu pop-up: buka lewat sentuhan, game berhenti, tiga tab, tutup
 	_touch_hud(game.hud.MENU_BUTTON.get_center())
 	_check(game.hud.open and game.state == "paused" and not game.touch.visible, "menu tidak terbuka")

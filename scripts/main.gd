@@ -12,6 +12,7 @@ const Save := preload("res://scripts/save.gd")
 const Season := preload("res://scripts/season.gd")
 const Animals := preload("res://scripts/animals.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Interior := preload("res://scripts/interior.gd")
 const AUTOSAVE := 4.0
 
 const MAP := Vector2i(72, 46)  # dalam tile 16px
@@ -59,6 +60,7 @@ var touch := Touch.new()
 var wildlife := Wildlife.new()
 var shade := ColorRect.new()
 var hud := Hud.new()
+var interior := Interior.new()
 var sfx := AudioStreamPlayer.new()
 var steps := AudioStreamPlayer.new()
 var surf := Surf.new()
@@ -147,7 +149,7 @@ func save_game() -> void:
 		return  # intro belum selesai
 	Save.write({"inventory": inventory, "confidence": confidence, "active": active, "done": done,
 		"x": leo.position.x, "y": leo.position.y, "gate": _gate_count,
-		"season": sky.season, "season_time": sky.elapsed, "animals": animals.save_data()})
+		"season": sky.season, "season_time": sky.elapsed, "day_len": sky.DAY_SECONDS, "animals": animals.save_data()})
 
 func _load_game() -> void:
 	var data := Save.read()
@@ -158,7 +160,7 @@ func _load_game() -> void:
 	done.assign(data.get("done", []))
 	_gate_count = int(data.get("gate", 0))
 	_stand()
-	sky.restore(int(data.get("season", 0)), float(data.get("season_time", 0.0)))
+	sky.restore(int(data.get("season", 0)), float(data.get("season_time", 0.0)) * sky.DAY_SECONDS / float(data.get("day_len", 60.0)))
 	if "tent" in done:
 		_show_tent()
 	if "fire" in done or "fire" in active:
@@ -319,6 +321,11 @@ func _build_ui() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	night_layer.add_child(shade)
 	add_child(night_layer)
+	interior.game = self
+	add_child(interior)
+	interior.left.connect(func() -> void:
+		state = "play"
+		hud.hint = [])
 	add_child(dialog)
 	add_child(touch)
 	hud.game = self
@@ -436,6 +443,11 @@ func _try_jump() -> void:
 	_jumping = false
 
 func _on_action() -> void:
+	if state == "inside":
+		if interior.near_door():
+			_sound("step1")
+			interior.leave()
+		return
 	if state != "play" or _jumping:
 		return
 	var item := _nearest(_items)
@@ -447,12 +459,24 @@ func _on_action() -> void:
 		_dig(worm)
 	elif not animals.nearest().is_empty():
 		_feed(animals.nearest())
+	elif id == "" and _at_tent_door():
+		_enter_tent()
 	elif id != "":
 		if _ready_for(id):
 			_complete(id)
 		else:
 			await _say(Story.NOT_ENOUGH)
 			state = "play"
+
+func _at_tent_door() -> bool:
+	return "tent" in done and leo.position.distance_to(TENT_POS) < 36
+
+func _enter_tent() -> void:
+	save_game()
+	state = "inside"
+	hud.hint = []
+	_sound("step2")
+	interior.enter()
 
 func _pick(item: Sprite2D) -> void:
 	var kind: String = item.get_meta("kind")
@@ -696,6 +720,8 @@ func _update_hint() -> void:
 		hud.hint = ["A", "heart"]
 	elif id != "":
 		hud.hint = ["A", id]
+	elif _at_tent_door():
+		hud.hint = ["A", "tent"]
 	elif _jump_target() != Vector2.INF:
 		hud.hint = ["B", "wood"]
 	else:

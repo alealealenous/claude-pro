@@ -1,6 +1,6 @@
-# Siege of Whispers
+# The Little Proof
 
-*A Story of Battle of Mind*
+*A War Within*
 
 RPG cerita pixel art (Godot 4.4, target web). Freeplay dengan mission: Leo terdampar dan pelan-pelan membangun hidupnya.
 

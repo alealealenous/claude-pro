@@ -5,7 +5,7 @@ signal season_changed(season: int)
 signal day_changed(day: int)
 signal weather_changed(weather: String)
 
-const DAY_SECONDS := 60.0  # lama satu hari di dalam game
+const DAY_SECONDS := 540.0  # satu hari di game = 9 menit main
 const DAYS_PER_SEASON := 30
 const SEASON_SECONDS := DAY_SECONDS * DAYS_PER_SEASON
 const NAMES := ["Musim semi", "Musim panas", "Musim gugur", "Musim dingin"]
@@ -69,7 +69,7 @@ func advance(delta: float) -> void:
 		_weather_left = 20.0
 	_weather_left -= delta
 	if _weather_left <= 0.0:
-		_weather_left = randf_range(30.0, 60.0)
+		_weather_left = randf_range(90.0, 200.0)
 		set_weather(ODDS[season][randi() % 4])
 
 func label() -> String:
