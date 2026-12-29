@@ -1,14 +1,21 @@
 extends Node2D
-## Pemutar cutscene dan bagian main di peta miring Zakrya. Naskahnya di story.gd, petanya di iso.gd.
+## Pemutar cutscene dan bagian main di Zakrya. Naskahnya di story.gd, latar dan figurannya di scene.gd.
 
 const Story := preload("res://story.gd")
-const Iso := preload("res://iso.gd")
+const Scene := preload("res://scene.gd")
 const NAMES := {"leo": "Leo", "ode": "Ode", "sam": "Sam", "thea": "Thea"}
-const ROW := {"down": 0, "up": 1, "left": 2, "right": 3}
-const PLAY_ZOOM := 1.6
+const PLAY_ZOOM := 1.15
+const SAFE := Vector2(940, 580)  # pusat kafe; kamera selalu bisa kembali ke sini
+# bagian gambar yang boleh disorot (tanpa ruang kosong di luar diorama)
+const VIEW := [Vector2(150, 250), Vector2(420, 105), Vector2(730, 10), Vector2(880, 60), Vector2(1150, 105), Vector2(1320, 170),
+	Vector2(1590, 500), Vector2(1590, 625), Vector2(1130, 895), Vector2(890, 920), Vector2(720, 865), Vector2(225, 725), Vector2(120, 690), Vector2(120, 500)]
+# lantai yang bisa diinjak Leo, dan meja/tiang yang menghalangi
+const FLOOR := [Vector2(440, 640), Vector2(560, 560), Vector2(620, 535), Vector2(790, 540), Vector2(1000, 600), Vector2(1100, 615),
+	Vector2(1230, 565), Vector2(1440, 540), Vector2(1470, 565), Vector2(830, 815), Vector2(700, 750), Vector2(560, 690)]
+const BLOCKS := [Vector3(692, 575, 62), Vector3(876, 650, 82), Vector3(1158, 578, 66), Vector3(767, 778, 22), Vector3(575, 650, 30)]
 
 var world: Node2D
-var map: Node2D
+var town: Node2D
 var actors := {}   # nama -> {node, pos, look, height}
 var ui: CanvasLayer
 var box: Panel
@@ -22,7 +29,7 @@ var card_sub: Label
 var objective: Label
 var skip_button: Button
 var talk_button: Button
-var turn_buttons: Array[Button] = []
+var zoom_button: Button
 var music: AudioStreamPlayer
 var sound: AudioStreamPlayer
 var drizzle: AudioStreamPlayer
@@ -42,9 +49,12 @@ var held := false
 var press := Vector2.ZERO
 var walk_time := 0.0
 var near := ""
-var camera := Vector2(7, 6)  # titik peta yang dilihat
-var zoom := 1.2
-var view_angle := 45.0
+var camera := SAFE
+var zoom := 0.85
+var roll := 0.0          # kemiringan kamera (derajat)
+var life := 0.0
+var play_zoom := PLAY_ZOOM
+var last_side := "l"
 var shake := 0.0
 var letters := 0
 var street_time := 4.0
@@ -68,8 +78,11 @@ func _ready() -> void:
 	sky.add_child(glow)
 	world = Node2D.new()
 	add_child(world)
-	map = Iso.new()
-	world.add_child(map)
+	town = Scene.new()
+	world.add_child(town)
+	town.passed.connect(func(kind: String) -> void:
+		if mode != "title" and not effect.playing and kind.begins_with("motor"):
+			_once(effect, "motor"))
 	music = _player(-11.0, true)
 	sound = _player(-7.0, true)
 	drizzle = _player(-12.0, true)
@@ -176,8 +189,7 @@ func _build_ui() -> void:
 	objective.add_theme_color_override("font_outline_color", Color("1c1018"))
 	objective.add_theme_constant_override("outline_size", 6)
 	talk_button = _button("Ngobrol", Vector2(510, 296), Vector2(116, 50), _talk)
-	turn_buttons = [_button("« Putar", Vector2(14, 306), Vector2(86, 42), _turn.bind(-90.0)),
-		_button("Putar »", Vector2(108, 306), Vector2(86, 42), _turn.bind(90.0))]
+	zoom_button = _button("Zoom", Vector2(14, 306), Vector2(86, 42), _zoom)
 
 	fader = ColorRect.new()
 	fader.color = Color("0d0914")
@@ -196,8 +208,7 @@ func _clear_overlay() -> void:
 	box.hide()
 	objective.hide()
 	talk_button.hide()
-	for button in turn_buttons:
-		button.hide()
+	zoom_button.hide()
 
 
 func _title() -> void:
@@ -219,101 +230,86 @@ func _start() -> void:
 
 # ---------------- tokoh dan kamera ----------------
 
-func _show_actor(who: String, x: float, y: float, look: String) -> void:
+func _show_actor(who: String, x: float, y: float, pose: String) -> void:
 	if not actors.has(who):
-		var node := Sprite2D.new()
-		node.texture = load("res://a/spr/%s.png" % who)
-		node.region_enabled = true
-		node.offset = Vector2(0, -22)
-		node.z_as_relative = false
-		world.add_child(node)
-		var stool := Polygon2D.new()
-		stool.polygon = PackedVector2Array([Vector2(-6, -9), Vector2(6, -9), Vector2(5, 1), Vector2(-5, 1)])
-		stool.color = Color("5c3a28")
-		stool.show_behind_parent = true
+		var node: Sprite2D = town.sprite_at(who + "_front", Vector2(x, y))
 		var shadow := Polygon2D.new()
 		var ring := PackedVector2Array()
-		for i in 12:
-			ring.append(Vector2(cos(i * TAU / 12) * 9, sin(i * TAU / 12) * 3.5))
+		for i in 14:
+			ring.append(Vector2(cos(i * TAU / 14) * 46, sin(i * TAU / 14) * 16))
 		shadow.polygon = ring
-		shadow.color = Color(0, 0, 0, 0.35)
+		shadow.color = Color(0, 0, 0, 0.3)
 		shadow.show_behind_parent = true
 		node.add_child(shadow)
-		node.add_child(stool)
-		actors[who] = {"node": node, "stool": stool}
+		actors[who] = {"node": node, "shadow": shadow}
 	var actor: Dictionary = actors[who]
 	actor.pos = Vector2(x, y)
-	actor.look = look
-	actor.height = map.height_at(actor.pos)
-	actor.column = 0
-	actor.seated = false
-	for table: Vector2 in map.TABLES:
-		if actor.pos.distance_to(table) < 0.9:
-			actor.seated = true
-
-
-## Arah sprite mengikuti posisi di layar, jadi tetap benar saat kamera berputar
-func _direction(vector: Vector2) -> String:
-	var screen: Vector2 = map.project(map.CENTER + vector, 0.0)
-	if absf(screen.x) > absf(screen.y) * 1.1:
-		return "right" if screen.x > 0 else "left"
-	return "down" if screen.y > 0 else "up"
+	actor.pose = pose
+	actor.shadow.visible = not pose.begins_with("sit")
 
 
 func _place_actors() -> void:
 	for who: String in actors:
 		var actor: Dictionary = actors[who]
 		var node: Sprite2D = actor.node
-		node.position = map.project(actor.pos, actor.height).round()
-		node.z_index = map.depth(actor.pos) + 34
-		var facing := "down"
-		if actor.look == "meja":
-			facing = _direction((map.TABLES[0] - actor.pos).normalized())
-		elif actor.look in ROW:
-			facing = actor.look
-		elif actors.has(actor.look):
-			facing = _direction((actors[actor.look].pos - actor.pos).normalized())
-		# yang sedang bicara sedikit membal
-		var bounce := 0.0
+		town.set_art(node, "%s_%s" % [who, actor.pose])
+		# yang sedang bicara sedikit membal; yang lain bernapas pelan
+		var lift := -1.0 if fmod(life * 1.1 + actor.pos.x, 2.0) < 1.0 else 0.0
 		if who == speaker and box.visible and text_label.visible_ratio < 1.0:
-			bounce = -2.0 * absf(sin(Time.get_ticks_msec() / 90.0))
-		# duduk: bagian betis tidak digambar, badan turun ke kursi
-		actor.stool.visible = actor.seated
-		node.offset = Vector2(0, (-25.0 if actor.seated else -22.0) + bounce)
-		node.region_rect = Rect2(actor.column * 40, ROW[facing] * 48, 40, 39 if actor.seated else 48)
+			lift = -4.0 * absf(sin(Time.get_ticks_msec() / 90.0))
+		node.position = actor.pos + Vector2(0, lift)
+		node.z_index = int(actor.pos.y)
+
+
+## benar kalau seluruh layar masih berisi gambar kota
+func _covered(centre: Vector2, at_zoom: float, angle: float) -> bool:
+	for corner in [Vector2(-320, -180), Vector2(320, -180), Vector2(320, 180), Vector2(-320, 180)]:
+		if not Geometry2D.is_point_in_polygon(centre + corner.rotated(-angle) / at_zoom, PackedVector2Array(VIEW)):
+			return false
+	return true
 
 
 func _apply_camera() -> void:
-	if map.angle != view_angle:
-		map.turn(view_angle)
 	_place_actors()
-	var focus: Vector2 = map.project(camera, 1.5)
-	var centre := Vector2(320, 185 if mode == "play" else 160)
+	# gerak halus supaya gambar tidak pernah diam
+	var drift := Vector2(sin(life * 0.33) * 9.0, cos(life * 0.27) * 5.0)
+	var breathe := zoom * (1.0 + sin(life * 0.21) * 0.015)
+	var angle := deg_to_rad(roll)
+	var centre := camera + drift
+	if not _covered(centre, breathe, angle):
+		var low := 0.0
+		var high := 1.0
+		for i in 12:
+			var mid := (low + high) / 2.0
+			if _covered(centre.lerp(SAFE, mid), breathe, angle):
+				high = mid
+			else:
+				low = mid
+		centre = centre.lerp(SAFE, high)
 	var jitter := Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
-	world.scale = Vector2(zoom, zoom)
-	world.position = (centre - focus * zoom + jitter).round()
+	world.scale = Vector2(breathe, breathe)
+	world.rotation = angle
+	world.position = Vector2(320, 180) + jitter - (centre * breathe).rotated(angle)
 
 
-func _shot(angle: float, to_zoom: float, at: Vector2, seconds: float) -> void:
+func _shot(to_zoom: float, at: Vector2, seconds: float, to_roll: float) -> void:
 	if moving_camera:
 		moving_camera.kill()
 	if seconds <= 0.0:
-		view_angle = angle
 		zoom = to_zoom
 		camera = at
+		roll = to_roll
 		return
 	moving_camera = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	moving_camera.tween_property(self, "view_angle", angle, seconds)
 	moving_camera.tween_property(self, "zoom", to_zoom, seconds)
 	moving_camera.tween_property(self, "camera", at, seconds)
+	moving_camera.tween_property(self, "roll", to_roll, seconds)
 
 
-func _turn(by: float) -> void:
-	if mode != "play" or (moving_camera and moving_camera.is_running()):
-		return
+func _zoom() -> void:
+	play_zoom = 1.6 if play_zoom < 1.3 else (0.85 if play_zoom > 1.4 else PLAY_ZOOM)
 	_once(effect, "tanya")
-	moving_camera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	moving_camera.tween_property(self, "view_angle", view_angle + by, 0.6)
+	_shot(play_zoom, actors.leo.pos + Vector2(0, -50), 0.5, 0.0)
 
 
 # ---------------- naskah ----------------
@@ -337,7 +333,9 @@ func _next() -> void:
 			"shake":
 				shake = 4.0
 			"shot":
-				_shot(step[1], step[2], Vector2(step[3], step[4]), step[5])
+				_shot(step[1], Vector2(step[2], step[3]), step[4], step[5])
+			"drive":
+				town.drive(step[1])
 			"show":
 				_show_actor(step[1], step[2], step[3], step[4])
 			"card":
@@ -390,7 +388,7 @@ func _say(who: String, expression: String, text: String) -> void:
 	# kamera condong ke yang sedang bicara
 	if who != "" and actors.has(who) and not (moving_camera and moving_camera.is_running()):
 		moving_camera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		moving_camera.tween_property(self, "camera", map.TABLES[0].lerp(actors[who].pos, 0.6), 0.6)
+		moving_camera.tween_property(self, "camera", Vector2(878, 602).lerp(actors[who].pos + Vector2(0, -30), 0.4), 0.7)
 	box.show()
 	who_label.text = NAMES.get(who, "")
 	face.visible = who != ""
@@ -448,24 +446,28 @@ func _play() -> void:
 	mode = "play"
 	speaker = ""
 	skip_button.hide()
-	_show_actor("ode", 3.85, 6.2, "meja")
-	_show_actor("sam", 4.6, 5.45, "meja")
-	_show_actor("thea", 4.6, 6.95, "meja")
-	_show_actor("leo", 6.4, 6.8, "down")
-	_shot(45.0, PLAY_ZOOM, actors.leo.pos, 0.0)
+	_seat_crew()
+	_show_actor("leo", 815, 712, "front")
+	play_zoom = PLAY_ZOOM
+	_shot(play_zoom, actors.leo.pos + Vector2(0, -50), 0.0, 0.0)
 	_apply_camera()
 	await _fade(0.0, 0.5)
 	_resume()
+
+
+func _seat_crew() -> void:
+	_show_actor("ode", 802, 652, "sit_right")
+	_show_actor("sam", 918, 606, "sit_front")
+	_show_actor("thea", 960, 660, "sit_left")
 
 
 func _resume() -> void:
 	mode = "play"
 	waiting = false
 	speaker = ""
-	_shot(view_angle, PLAY_ZOOM, actors.leo.pos, 0.7)
-	for button in turn_buttons:
-		button.show()
-	objective.text = "Ajak ngobrol crew (%d/3). Tahan layar buat jalan, Putar buat ganti sudut." % talked.size()
+	_shot(play_zoom, actors.leo.pos + Vector2(0, -50), 0.7, 0.0)
+	zoom_button.show()
+	objective.text = "Ajak ngobrol crew (%d/3). Tahan layar buat jalan." % talked.size()
 	objective.show()
 
 
@@ -475,8 +477,7 @@ func _talk() -> void:
 	var who := near
 	mode = "story"
 	held = false
-	actors.leo.column = 0
-	actors.leo.look = who
+	actors.leo.pose = ("r" if actors[who].pos.x > actors.leo.pos.x else "l") + "2"
 	talked[who] = true
 	steps = []
 	for line in Story.TALK[who]:
@@ -490,7 +491,7 @@ func _talk() -> void:
 	index = 0
 	_once(effect, "lembut")
 	var middle: Vector2 = (actors.leo.pos + actors[who].pos) / 2
-	_shot(view_angle + 20.0 if who != "sam" else view_angle - 20.0, 2.4, middle, 0.9)
+	_shot(1.8, middle + Vector2(0, -20), 0.9, -2.0 if who == "ode" else 2.0)
 	_next()
 
 
@@ -517,10 +518,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			press = event.position
 		elif event is InputEventMouseMotion and held:
 			press = event.position
-		elif key and event.keycode == KEY_Q:
-			_turn(-90.0)
-		elif key and event.keycode == KEY_E:
-			_turn(90.0)
+		elif key and event.keycode == KEY_Z:
+			_zoom()
 		elif key and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_A]:
 			_talk()
 		return
@@ -529,6 +528,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	life += delta
 	shake = maxf(0.0, shake - delta * 9.0)
 	hint.visible = waiting and text_label.visible_ratio >= 1.0
 	if box.visible and speaker != "" and text_label.visible_ratio < 1.0:
@@ -541,7 +541,7 @@ func _process(delta: float) -> void:
 		if street_time <= 0.0:
 			street_time = randf_range(6.0, 11.0)
 			if not effect.playing:
-				_once(effect, ["motor", "piring", "bel"][randi() % 3])
+				_once(effect, ["piring", "bel"][randi() % 2])
 	if mode == "play" and not busy:
 		_walk(delta)
 	_apply_camera()
@@ -551,40 +551,37 @@ func _walk(delta: float) -> void:
 	var leo: Dictionary = actors.leo
 	var screen := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if held:
-		var to: Vector2 = press - leo.node.get_global_transform().origin
-		screen = to.normalized() if to.length() > 10.0 else Vector2.ZERO
-	leo.column = 0
+		var to: Vector2 = press - leo.node.get_global_transform_with_canvas().origin
+		screen = to.normalized() if to.length() > 14.0 else Vector2.ZERO
 	if screen != Vector2.ZERO:
-		# arah di layar diubah ke arah di peta sesuai sudut kamera
-		var step: Vector2 = Vector2(screen.x, screen.y * 2.0).normalized().rotated(-deg_to_rad(view_angle)) * 2.4 * delta
+		var step := Vector2(screen.x, screen.y * 0.7) * 150.0 * delta
 		for part in [Vector2(step.x, 0), Vector2(0, step.y)]:
-			if _walkable(leo.pos + part, leo.pos):
+			if _walkable(leo.pos + part):
 				leo.pos += part
-		leo.look = _direction(step.normalized())
-		walk_time += delta * 9.0
-		leo.column = 1 + int(walk_time) % 8
-	leo.height = move_toward(leo.height, map.height_at(leo.pos), delta * 7.0)
+		if absf(screen.x) > 0.25:
+			last_side = "r" if screen.x > 0 else "l"
+		walk_time += delta * 11.0
+		leo.pose = last_side + str(int(walk_time) % 8)
+	elif leo.pose.length() == 2:  # berhenti: hadap depan
+		leo.pose = "front"
 	if not (moving_camera and moving_camera.is_running()):
-		camera = camera.lerp(leo.pos, minf(1.0, delta * 5.0))
+		camera = camera.lerp(leo.pos + Vector2(0, -50), minf(1.0, delta * 4.0))
 	near = ""
+	var best := 150.0
 	for who: String in ["ode", "sam", "thea"]:
-		if leo.pos.distance_to(actors[who].pos) < 1.5:
+		var distance: float = leo.pos.distance_to(actors[who].pos)
+		if distance < best:
+			best = distance
 			near = who
 	talk_button.visible = near != ""
 	if near != "":
 		talk_button.text = "Ngobrol: %s" % NAMES[near]
 
 
-func _walkable(point: Vector2, from: Vector2) -> bool:
-	var cell := Vector2i(point.floor())
-	if not map.cells.has(cell) or map.cells[cell].kind in ["air", "gedung", "gedung2"]:
+func _walkable(point: Vector2) -> bool:
+	if not Geometry2D.is_point_in_polygon(point, PackedVector2Array(FLOOR)):
 		return false
-	if cell.y == 2 and cell.x >= 3 and cell.x <= 5:  # meja warung
-		return false
-	for who: String in ["ode", "sam", "thea"]:
-		if point.distance_to(actors[who].pos) < 0.45:
+	for block: Vector3 in BLOCKS:
+		if Vector2(point.x - block.x, (point.y - block.y) * 1.7).length() < block.z:
 			return false
-	for table: Vector2 in map.TABLES:
-		if point.distance_to(table) < 0.65:
-			return false
-	return absf(map.height_at(point) - map.height_at(from)) <= 1.0
+	return true
