@@ -43,7 +43,7 @@ function tick(now){
  let col=0,label='diam';
  if(pick>0){pick-=dt;col=1+CHARS[who].walk*2+Math.min(3,Math.floor((0.5-pick)/0.125));label='ambil';}
  else if(moving){
-  const speed=running?115:60;x+=vx*speed*dt;y+=vy*speed*dt;
+  const speed=running?115:(Math.abs(vx)>=Math.abs(vy)?42:60); // jalan samping lebih pelanx+=vx*speed*dt;y+=vy*speed*dt;
   if(Math.abs(vx)>Math.abs(vy)*1.15)dir=vx<0?'left':'right';else if(Math.abs(vy)>Math.abs(vx)*1.15)dir=vy<0?'up':'down';
   walk+=speed*dt/(running?60:40);const n=CHARS[who].walk;col=(running?1+n:1)+Math.floor(walk*n)%n;label=running?'lari':'jalan';
  }else walk=0;

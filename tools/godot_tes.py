@@ -10,6 +10,8 @@ for name, sheet in (("ale", "leo_sheet.png"), ("denis", "denis_sheet.png")):
     subs, anims = [], []
     for row, direction in enumerate(DIRS):
         for anim, first, count, fps, loop in ANIMS:
+            if anim == "walk" and direction in ("left", "right"):
+                fps = 8.0  # jalan samping lebih pelan
             frames = []
             for col in range(first, first + count):
                 key = f"f_{row}_{col}"

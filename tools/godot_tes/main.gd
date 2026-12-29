@@ -2,6 +2,7 @@ extends Node2D
 ## Tes gerak karakter di Godot: tahan/seret layar (atau tombol panah) untuk jalan.
 
 const WALK := 60.0
+const WALK_SIDE := 42.0  # jalan kanan-kiri lebih pelan
 const RUN := 120.0
 const CHARS := {"Ale": preload("res://ale.tres"), "Denis": preload("res://denis.tres")}
 
@@ -77,7 +78,8 @@ func _physics_process(_delta: float) -> void:
 	if held:
 		var to := target - body.position
 		direction = to.normalized() if to.length() > 6.0 else Vector2.ZERO
-	body.velocity = direction * (RUN if running else WALK)
+	var side := absf(direction.x) >= absf(direction.y)
+	body.velocity = direction * (RUN if running else (WALK_SIDE if side else WALK))
 	body.move_and_slide()
 	if direction == Vector2.ZERO:
 		sprite.play("idle_" + facing)
