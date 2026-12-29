@@ -334,6 +334,11 @@ func _next() -> void:
 				shake = 4.0
 			"shot":
 				_shot(step[1], Vector2(step[2], step[3]), step[4], step[5])
+			"wait":
+				await _reveal()
+				busy = true
+				await get_tree().create_timer(step[1]).timeout
+				busy = false
 			"drive":
 				town.drive(step[1])
 			"show":
