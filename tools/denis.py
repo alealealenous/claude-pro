@@ -2,6 +2,7 @@
 Jalankan sebelum ale_faces.py dan leo_from_ref.py."""
 from pathlib import Path
 from PIL import Image, ImageDraw
+import gait
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "leo_test"
@@ -114,13 +115,14 @@ def thick(d, p0, p1, colour, width):
         y = round(OY + p0[1] + (p1[1] - p0[1]) * i / steps - width / 2)
         d.rectangle((x, y, x + width - 1, y + width - 1), fill=colour)
 
-def leg(foot_x, lift, far, bob):
+THIGH, SHIN, GROUND = 5, 5, 38
+
+def leg(mode, i, hip_y, far):
     layer = Image.new("RGBA", (FW, FH), CLEAR)
     d = ImageDraw.Draw(layer)
-    hip = (HIP[0], HIP[1] + bob)
-    ankle = (HIP[0] + foot_x * STRIDE, 38 - lift)
-    bend_front = 0.5 if foot_x < -1 else 1 + lift * 0.5
-    knee = ((hip[0] + ankle[0]) / 2 - bend_front, (hip[1] + ankle[1]) / 2 + (1 if foot_x > 1 else 0))
+    knee, ankle = gait.joints(mode, i, THIGH, SHIN)
+    hip = (HIP[0], hip_y)
+    knee, ankle = (HIP[0] + knee[0], hip_y + knee[1]), (HIP[0] + ankle[0], hip_y + ankle[1])
     thick(d, knee, ankle, SKIN_FAR if far else SKIN, 3)
     thick(d, hip, knee, SHORTS_FAR if far else SHORTS, 4)
     layer = outlined(layer)
@@ -162,11 +164,12 @@ CYCLE = {
 }
 
 def left_side(mode, i):
-    c, j = CYCLE[mode], (i + 4) % 8
-    bob, lean, running = c["bob"][i], c["lean"], mode == "run"
-    swing = lambda k: -c["x"][k] * (0.9 if running else 0.8)
-    out = arm(swing(j), 2 if running else 0, True, bob)
-    for part in (leg(c["x"][j], c["lift"][j], True, bob), leg(c["x"][i], c["lift"][i], False, bob)):
+    hip_y = gait.hip_height(mode, i, GROUND, THIGH, SHIN)
+    bob, running = round(hip_y - (GROUND - THIGH - SHIN)), mode == "run"
+    lean = 1 if running else 0
+    swing = lambda k: -gait.POSES[mode][k % 8][0] * (0.11 if running else 0.11)
+    out = arm(swing(i + 4), 2 if running else 0, True, bob)
+    for part in (leg(mode, i + 4, hip_y, True), leg(mode, i, hip_y, False)):
         out = Image.alpha_composite(out, part)
     top = Image.new("RGBA", (FW, FH), CLEAR)
     top.paste(TORSO, (-lean, bob), TORSO)
