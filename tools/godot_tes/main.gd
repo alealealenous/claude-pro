@@ -4,7 +4,7 @@ extends Node2D
 const WALK := 60.0
 const WALK_SIDE := 42.0  # jalan kanan-kiri lebih pelan
 const RUN := 120.0
-const CHARS := {"Leo": preload("res://ale.tres"), "Ode": preload("res://ode.tres")}
+const CHARS := {"Leo": preload("res://ale.tres"), "Ode": preload("res://ode.tres"), "Sam": preload("res://sam.tres")}
 
 @onready var body: CharacterBody2D = $Karakter
 @onready var sprite: AnimatedSprite2D = $Karakter/AnimatedSprite2D
@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func _swap() -> void:
-	who = "Ode" if who == "Leo" else "Leo"
+	who = CHARS.keys()[(CHARS.keys().find(who) + 1) % CHARS.size()]
 	sprite.sprite_frames = CHARS[who]
 	picking = false
 	sprite.play("idle_" + facing)

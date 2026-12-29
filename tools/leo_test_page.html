@@ -18,9 +18,9 @@ button{position:fixed;border:3px solid #8a4b22;background:#ffd796;color:#4a2a18;
 <button id="a">Ambil</button><button id="b">Lari</button><button id="z">Zoom</button><button id="who">Ganti</button>
 <script>
 const FW=40,FH=48,c=document.getElementById('c'),g=c.getContext('2d'),sheet=new Image();
-const CHARS=[{name:'Leo',src:'data:image/png;base64,__SHEET__',walk:8},{name:'Ode',src:'data:image/png;base64,__ODE__',walk:8}];
+const CHARS=[{name:'Leo',src:'data:image/png;base64,__SHEET__',walk:8},{name:'Ode',src:'data:image/png;base64,__ODE__',walk:8},{name:'Sam',src:'data:image/png;base64,__SAM__',walk:8}];
 let who=0;sheet.src=CHARS[0].src;
-document.getElementById('who').onpointerdown=()=>{who=1-who;sheet.src=CHARS[who].src;document.getElementById('nm').textContent=CHARS[who].name;};
+document.getElementById('who').onpointerdown=()=>{who=(who+1)%CHARS.length;sheet.src=CHARS[who].src;document.getElementById('nm').textContent=CHARS[who].name;};
 const ROW={down:0,up:1,left:2,right:3};
 let dir='down',x=0,y=0,walk=0,pick=0,run=false,zoom=3,stick=null,vec=[0,0],keys={};
 function size(){c.width=innerWidth;c.height=innerHeight;}
@@ -43,7 +43,8 @@ function tick(now){
  let col=0,label='diam';
  if(pick>0){pick-=dt;col=1+CHARS[who].walk*2+Math.min(3,Math.floor((0.5-pick)/0.125));label='ambil';}
  else if(moving){
-  const speed=running?115:(Math.abs(vx)>=Math.abs(vy)?42:60); // jalan samping lebih pelanx+=vx*speed*dt;y+=vy*speed*dt;
+  const speed=running?115:(Math.abs(vx)>=Math.abs(vy)?42:60); // jalan samping lebih pelan
+  x+=vx*speed*dt;y+=vy*speed*dt;
   if(Math.abs(vx)>Math.abs(vy)*1.15)dir=vx<0?'left':'right';else if(Math.abs(vy)>Math.abs(vx)*1.15)dir=vy<0?'up':'down';
   walk+=speed*dt/(running?60:40);const n=CHARS[who].walk;col=(running?1+n:1)+Math.floor(walk*n)%n;label=running?'lari':'jalan';
  }else walk=0;
