@@ -49,6 +49,16 @@ jobs:
           mv index.pck $PCK
           sed -i "s/\"index.pck\"/\"$PCK\"/; s/\"executable\":\"index\"/\"executable\":\"index\",\"mainPack\":\"$PCK\"/" index.html
           grep -q "\"mainPack\":\"$PCK\"" index.html
+          # pembukaan game LOST di /lost/
+          cd $GITHUB_WORKSPACE
+          mkdir -p build/web/lost
+          $GODOT --headless --path tools/lost --import
+          $GODOT --headless --path tools/lost --export-release Web
+          cd build/web/lost
+          PCK=index-${GITHUB_SHA::7}.pck
+          mv index.pck $PCK
+          sed -i "s/\"index.pck\"/\"$PCK\"/; s/\"executable\":\"index\"/\"executable\":\"index\",\"mainPack\":\"$PCK\"/" index.html
+          grep -q "\"mainPack\":\"$PCK\"" index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
