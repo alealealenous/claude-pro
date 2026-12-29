@@ -23,15 +23,15 @@ a{color:#7fd8ff}
 </head>
 <body>
 <div id="box"><img id="face" alt=""><div id="right"><div id="name"></div><div id="text"></div><small id="tag"></small></div></div>
-<div id="tabs"><button data-who="Leo">Leo</button><button data-who="Ode">Ode</button><button data-who="Sam">Sam</button></div>
+<div id="tabs"><button data-who="Leo">Leo</button><button data-who="Ode">Ode</button><button data-who="Sam">Sam</button><button data-who="Thea">Thea</button></div>
 <input id="type" placeholder="Ketik kalimat sendiri, lalu Enter">
 <div id="all"></div>
 <p><small>Ketuk kotak dialog untuk kalimat berikutnya. Contoh kalimatnya belum cerita final.</small> <a href="index.html">Tes jalan Leo</a></p>
 <script>
-const ALL={Leo:__FACES__,Ode:__ODE__,Sam:__SAM__}, RULES=__RULES__;
-const ORDER=["senyum","ketawa","semangat","pede","kaget","bingung","mikir","cengengesan","malu","marah","capek","panik","pusing","nangis","makan","serius","analisa","baca"];
+const ALL={Leo:__FACES__,Ode:__ODE__,Sam:__SAM__,Thea:__THEA__}, RULES=__RULES__;
+const ORDER=["senyum","ketawa","semangat","pede","kaget","bingung","mikir","cengengesan","malu","marah","capek","panik","pusing","nangis","makan","serius","analisa","baca","lega"];
 // ekspresi yang tidak dipunyai seorang tokoh diganti yang paling mirip
-const SWAP={Ode:{lega:"capek",serius:"mikir",sedih:"capek",ngantuk:"capek"},Leo:{},Sam:{lega:"senyum",sedih:"panik",nangis:"panik",pusing:"panik",ngantuk:"capek",makan:"senyum"}};
+const SWAP={Ode:{lega:"capek",serius:"mikir",sedih:"capek",ngantuk:"capek"},Leo:{},Sam:{lega:"senyum",sedih:"panik",nangis:"panik",pusing:"panik",ngantuk:"capek",makan:"senyum"},Thea:{analisa:"serius",pusing:"panik",sedih:"panik",nangis:"panik",ngantuk:"capek",makan:"senyum"}};
 let who="Leo";
 const LINES=[
  ['Leo','Woy, tungguin gue! Jalannya licin, nih.','senyum'],
@@ -44,7 +44,9 @@ const LINES=[
  ['Leo','...Gue di mana? Ode?','bingung'],
  ['Ode','Hmm... laper. Ada yang jual gorengan nggak di sini?','makan'],
  ['Sam','Bentar. Tahun segini harusnya udah nggak ada gorengan.','analisa'],
- ['Sam','Di catatan ini ditulis, Induza jadi gurun sejak abad ke-22.','baca']];
+ ['Sam','Di catatan ini ditulis, Induza jadi gurun sejak abad ke-22.','baca'],
+ ['Thea','Serius kalian ributin gorengan? Liat tuh, langitnya oranye semua.','serius'],
+ ['Thea','Tenang, kita cari jalan pulang bareng-bareng.','lega']];
 const $=id=>document.getElementById(id);
 let n=0,timer;
 function guess(t){const s=t.toLowerCase();for(const[name,re]of RULES)if(new RegExp(re).test(s))return name;return 'senyum';}

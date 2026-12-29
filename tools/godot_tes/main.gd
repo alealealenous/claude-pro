@@ -4,7 +4,7 @@ extends Node2D
 const WALK := 60.0
 const WALK_SIDE := 42.0  # jalan kanan-kiri lebih pelan
 const RUN := 120.0
-const CHARS := {"Leo": preload("res://ale.tres"), "Ode": preload("res://ode.tres"), "Sam": preload("res://sam.tres")}
+const CHARS := {"Leo": preload("res://ale.tres"), "Ode": preload("res://ode.tres"), "Sam": preload("res://sam.tres"), "Thea": preload("res://thea.tres")}
 
 @onready var body: CharacterBody2D = $Karakter
 @onready var sprite: AnimatedSprite2D = $Karakter/AnimatedSprite2D

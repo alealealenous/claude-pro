@@ -16,6 +16,9 @@ CREW = {
     "sam": {"height": 42, "mole": True, "cols": [0, 345, 618, 920, 1215, 1536], "rows": [0, 254, 498, 753],
             "faces": ["serius", "ketawa", "semangat", "senyum", "kaget", "bingung", "analisa", "baca", "cengengesan",
                       "marah", "capek", "malu", "mikir", "panik", "pede"]},
+    "thea": {"height": 41, "clean": True, "cols": [0, 345, 632, 920, 1213, 1536], "rows": [0, 254, 498, 753], "cols_row2": 612,
+             "faces": ["senyum", "ketawa", "semangat", "lega", "kaget", "bingung", "serius", "baca", "cengengesan",
+                       "marah", "capek", "malu", "mikir", "panik", "pede"]},
 }
 
 def figures(sheet_ref, box):
@@ -90,6 +93,53 @@ def mole(img, side):
     img.putpixel((x, y), MOLE)
     return img
 
+def despill(img, reach=3):
+    """Buang rona ungu sisa latar magenta, hanya di dekat tepi gambar."""
+    px = img.load()
+    edge = [(x, y) for y in range(img.height) for x in range(img.width) if not px[x, y][3]]
+    seen = set(edge)
+    for _ in range(reach):
+        grown = []
+        for x, y in edge:
+            for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= n[0] < img.width and 0 <= n[1] < img.height and n not in seen:
+                    seen.add(n)
+                    grown.append(n)
+                    r, g, b, a = px[n]
+                    if r > g + 35 and b > g + 35:
+                        px[n] = (40, 20, 26, a)
+        edge = grown
+
+def split(img, info):
+    """Pisahkan lembar ekspresi per gambar utuh, supaya rambut tetangga tidak ikut terpotong masuk."""
+    px = img.load()
+    cells = [Image.new("RGBA", img.size, CLEAR) for _ in range(15)]
+    seen = set()
+    for sy in range(info["rows"][-1]):
+        for sx in range(img.width):
+            if (sx, sy) in seen or not px[sx, sy][3]:
+                continue
+            todo, part = [(sx, sy)], []
+            seen.add((sx, sy))
+            while todo:
+                x, y = todo.pop()
+                part.append((x, y))
+                for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= n[0] < img.width and 0 <= n[1] < info["rows"][-1] and n not in seen and px[n][3]:
+                        seen.add(n)
+                        todo.append(n)
+            if len(part) < 60:
+                continue
+            cx, cy = sum(p[0] for p in part) / len(part), sum(p[1] for p in part) / len(part)
+            row_i = max(i for i in range(3) if info["rows"][i] <= cy)
+            cols = list(info["cols"])
+            if row_i == 1:
+                cols[2] = info.get("cols_row2", cols[2])
+            target = cells[row_i * 5 + max(i for i in range(5) if cols[i] <= cx)]
+            for p in part:
+                target.putpixel(p, px[p])
+    return cells
+
 def faces(who, info):
     (OUT / who).mkdir(parents=True, exist_ok=True)
     ref = Image.open(ROOT / "art" / (who + "_faces.png")).convert("RGBA")
@@ -109,8 +159,14 @@ def faces(who, info):
         px[p] = (30, 14, 32, 255)
 
     COLS, ROWS = info["cols"], info["rows"]
+    if info.get("clean"):
+        despill(ref)
+        parts = split(ref, info)
     for i, name in enumerate(info["faces"]):
-        cell = ref.crop((COLS[i % 5], ROWS[i // 5], COLS[i % 5 + 1], ROWS[i // 5 + 1]))
+        if info.get("clean"):
+            cell = parts[i].crop(parts[i].getbbox())
+        else:
+            cell = ref.crop((COLS[i % 5], ROWS[i // 5], COLS[i % 5 + 1], ROWS[i // 5 + 1]))
         bottom = cell.getbbox()[3]
         left, _, right, _ = cell.crop((0, bottom - 16, cell.width, bottom)).getbbox()
         canvas = Image.new("RGBA", (330, 255), CLEAR)
@@ -121,6 +177,8 @@ def faces(who, info):
 def world(who, info):
     sheet_ref = Image.open(ROOT / "art" / (who + "_set.png")).convert("RGBA")
     sheet_ref.putdata([CLEAR if p[0] > 170 and p[2] > 170 and p[1] < 110 else p for p in sheet_ref.get_flattened_data()])
+    if info.get("clean"):
+        despill(sheet_ref, 2)
     height = info["height"]
     poses = row(sheet_ref, (0, 0, 1536, 378), height)
     front, stand_left, back, stand_right = poses

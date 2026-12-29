@@ -5,7 +5,7 @@ FW, FH = 40, 48
 ANIMS = [("idle", 0, 1, 1.0, True), ("walk", 1, 8, 12.0, True), ("run", 9, 8, 16.0, True), ("pick", 17, 4, 8.0, False)]
 DIRS = ["down", "up", "left", "right"]
 
-for name, sheet in (("ale", "leo_sheet.png"), ("ode", "ode_sheet.png"), ("sam", "sam_sheet.png")):
+for name, sheet in (("ale", "leo_sheet.png"), ("ode", "ode_sheet.png"), ("sam", "sam_sheet.png"), ("thea", "thea_sheet.png")):
     shutil.copy(f"tools/leo_test/{sheet}", f"tools/godot_tes/{name}.png")
     subs, anims = [], []
     for row, direction in enumerate(DIRS):

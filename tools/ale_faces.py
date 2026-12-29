@@ -45,5 +45,6 @@ ode = {f.stem: uri(Image.open(f)) for f in sorted((OUT / "ode").glob("*.png"))}
 page = page.replace("__FACES__", json.dumps({n: uri(f) for n, f in faces.items()})).replace("__ODE__", json.dumps(ode))
 page = page.replace("__SAM__", json.dumps({f.stem: uri(Image.open(f)) for f in sorted((OUT / "sam").glob("*.png"))}))
 page = page.replace("__RULES__", json.dumps(data["aturan"]))
+page = page.replace("__THEA__", json.dumps({f.stem: uri(Image.open(f)) for f in sorted((OUT / "thea").glob("*.png"))}))
 (OUT / "dialog.html").write_text(page)
 print("wajah:", len(faces))
