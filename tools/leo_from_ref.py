@@ -68,7 +68,8 @@ from PIL import ImageDraw
 import gait
 
 LINE = (16, 8, 24, 255)
-PANTS, PANTS_FAR = (32, 56, 100, 255), (20, 34, 66, 255)
+PANTS, PANTS_FAR = (38, 66, 118, 255), (18, 28, 56, 255)
+SHIN_NEAR, SHIN_FAR = (74, 118, 180, 255), (32, 50, 88, 255)  # betis lebih terang, biar lututnya kebaca
 SLEEVE, SLEEVE_FAR = (236, 238, 246, 255), (160, 166, 190, 255)
 CYAN, SKIN, SKIN_FAR = (36, 196, 232, 255), (255, 208, 176, 255), (206, 150, 122, 255)
 OX, OY = (FW - 24) // 2, FH - 44          # posisi sprite 24x43 di dalam frame
@@ -97,7 +98,7 @@ def thick(d, points, colour, width):
             y = round(OY + y0 + (y1 - y0) * i / steps - width / 2)
             d.rectangle((x, y, x + width - 1, y + width - 1), fill=colour)
 
-THIGH, SHIN, GROUND = 5.5, 5.5, 39
+THIGH, SHIN, GROUND = 6.2, 6.2, 39
 
 def leg(mode, i, hip_y, far):
     layer = Image.new("RGBA", (FW, FH), CLEAR)
@@ -107,7 +108,7 @@ def leg(mode, i, hip_y, far):
     knee, ankle = (HIP_X + knee[0], hip_y + knee[1]), (HIP_X + ankle[0], hip_y + ankle[1])
     colour = PANTS_FAR if far else PANTS
     thick(d, [hip, knee], colour, 4)
-    thick(d, [knee, ankle], colour, 3)
+    thick(d, [knee, ankle], SHIN_FAR if far else SHIN_NEAR, 3)
     if not far:  # tambalan cyan di lutut, biar tekukannya kebaca
         thick(d, [(knee[0] - 0.5, knee[1])] * 2, CYAN, 2)
     layer = outlined(layer)
@@ -131,7 +132,7 @@ def arm(swing, raised, far, bob):
 
 def torso():
     """Badan tanpa kaki dan tanpa lengan bawaan (ditambal warna jaket)."""
-    body = only(side, (0, 0, 24, 31))
+    body = only(side, (0, 0, 24, 30))
     for y in range(22, 33):
         for x in range(9, 15):
             if body.getpixel((x, y))[3]:
