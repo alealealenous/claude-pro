@@ -1,4 +1,4 @@
-"""Potong Leo dari gambar referensi (3 pose) jadi sprite sheet dan halaman tes.
+"""Susun sprite sheet Ale/Leo (potongan dari ale_walk.py) dan halaman tes.
 Jalankan: python3 tools/leo_from_ref.py  (hasil: tools/leo_test/)"""
 import base64, io
 from pathlib import Path
@@ -6,32 +6,10 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "leo_test"
-BLOCK = 12.2          # ukuran satu pixel asli di gambar referensi
 FW, FH = 40, 48       # ukuran satu frame
 CLEAR = (0, 0, 0, 0)
 
-ref = Image.open(ROOT / "art" / "leo_ref.webp").convert("RGB")
-
-def is_bg(p):
-    return p[0] > 170 and p[2] > 170 and p[1] < 110
-
-def cut(left, top=79, width=298, height=525):
-    """Ambil warna tengah tiap blok (median), supaya noise kompresi hilang."""
-    w, h = round(width / BLOCK), round(height / BLOCK)
-    img = Image.new("RGBA", (w, h), CLEAR)
-    for x in range(w):
-        for y in range(h):
-            cx, cy = left + (x + 0.5) * width / w, top + (y + 0.5) * height / h
-            sample = [ref.getpixel((int(cx) + i, int(cy) + j)) for i in range(-3, 4) for j in range(-3, 4)]
-            colour = tuple(sorted(c[k] for c in sample)[len(sample) // 2] for k in range(3))
-            r, g, b = colour
-            if not is_bg(colour) and r > 80 and b > 80 and g < min(r, b) * 0.55:  # sisa magenta di tepi jadi garis gelap
-                colour = (24, 10, 28)
-            if not is_bg(colour):
-                img.putpixel((x, y), colour + (255,))
-    return img
-
-front, back, side = cut(232), cut(847, width=292), cut(1457, width=293)
+from ale_walk import WALK, FRONT as front, BACK as back, STAND
 
 def frame(parts):
     """parts: [(gambar, dx, dy)] ditumpuk berurutan; Leo berdiri di dasar frame."""
@@ -64,14 +42,13 @@ def facing(img, left_up, right_up, arm, bob):
                   (body, 0, bob), (only(img, L_ARM), 0, bob + arm), (only(img, R_ARM), 0, bob - arm)])
 
 # ---- samping: frame dari sheet ChatGPT (ale_walk.py) ----
-from ale_walk import WALK
-
 # pola untuk depan dan belakang (badan memantul)
 CYCLE = {
     "walk": {"bob": [0, -3, -3, 0, 0, -3, -3, 0]},
     "run": {"bob": [1, -4, -4, 0, 1, -4, -4, 0]},
 }
-SIDE = WALK[1]  # diam: kaki paling rapat
+SIDE = Image.new("RGBA", (FW, FH), CLEAR)  # diam: pose berdiri
+SIDE.paste(STAND, ((FW - 24) // 2, FH - 44), STAND)
 
 def left_side(mode, i):
     return SIDE if mode == "idle" else WALK[i]

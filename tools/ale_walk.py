@@ -52,3 +52,19 @@ def swap_legs(img):
 
 WALK = [small(cells[i], boxes[i], BASE[0]) for i in range(4)]
 WALK += [swap_legs(f) for f in WALK]
+
+# ---- depan, belakang, samping (diam) dari lembar baru ----
+ref = Image.open(Path(__file__).resolve().parent / "art" / "ale_set.png").convert("RGBA")
+ref.putdata([(0, 0, 0, 0) if is_bg(p) else p for p in ref.get_flattened_data()])
+
+def pose(x0, x1):
+    img = ref.crop((x0, 775, x1, 1015))
+    img = img.crop(img.getbbox())
+    w = round(img.width * 43 / img.height)
+    out = img.convert("RGBa").resize((w, 43), Image.BOX).convert("RGBA")
+    out.putdata([(r, g, b, 255) if a > 110 else (0, 0, 0, 0) for r, g, b, a in out.get_flattened_data()])
+    canvas = Image.new("RGBA", (24, 43), (0, 0, 0, 0))
+    canvas.paste(out, ((24 - w) // 2, 0), out)
+    return canvas
+
+FRONT, BACK, STAND = pose(960, 1150), pose(1150, 1340), pose(1340, 1520)

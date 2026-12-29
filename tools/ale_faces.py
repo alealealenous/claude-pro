@@ -7,7 +7,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "leo_test"
 (OUT / "faces").mkdir(parents=True, exist_ok=True)
-ref = Image.open(ROOT / "art" / "ale_faces.png").convert("RGBA")
+ref = Image.open(ROOT / "art" / "ale_set.png").convert("RGBA")
 data = json.loads((ROOT / "art" / "ekspresi.json").read_text())
 
 px = ref.load()
@@ -19,16 +19,21 @@ for y in range(ref.height):
         elif r > 90 and b > 90 and g < min(r, b) * 0.5:  # sisa magenta di tepi
             px[x, y] = (30, 14, 32, 255)
 
-COLS, ROWS = [0, 322, 625, 925, 1225, 1536], [0, 338, 676, 1024]
+COLS, ROWS = [0, 345, 618, 920, 1215, 1536], [0, 253, 497, 753]
 faces = {}
-for i, name in enumerate(data["urutan"]):
+URUTAN = ["senyum", "ketawa", "semangat", "pede", "kaget", "bingung", "mikir", "malu", "lega", "marah",
+          "sedih", "panik", "pusing", "nangis", "ngantuk"]  # urutan di lembar baru
+for i, name in enumerate(URUTAN):
     cell = ref.crop((COLS[i % 5], ROWS[i // 5], COLS[i % 5 + 1], ROWS[i // 5 + 1]))
     bottom = cell.getbbox()[3]
-    left, _, right, _ = cell.crop((0, bottom - 25, cell.width, bottom)).getbbox()  # bahu
-    canvas = Image.new("RGBA", (340, 336), (0, 0, 0, 0))
-    canvas.paste(cell, (170 - (left + right) // 2, 336 - bottom), cell)  # bahu selalu di tempat yang sama
-    faces[name] = canvas.resize((200, 198), Image.LANCZOS)
+    left, _, right, _ = cell.crop((0, bottom - 25, cell.width, bottom)).getbbox()  # bahu (lembar baru: celana pendek)
+    canvas = Image.new("RGBA", (326, 252), (0, 0, 0, 0))
+    canvas.paste(cell, (163 - (left + right) // 2, 252 - bottom), cell)  # bahu selalu di tempat yang sama
+    faces[name] = canvas.resize((256, 198), Image.LANCZOS)
     faces[name].save(OUT / "faces" / (name + ".png"))
+
+faces["serius"] = faces["senyum"]  # lembar baru tidak punya wajah serius khusus
+faces["serius"].save(OUT / "faces" / "serius.png")
 
 def uri(img):
     buf = io.BytesIO()
