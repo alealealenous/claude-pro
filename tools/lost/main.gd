@@ -1,21 +1,15 @@
 extends Node2D
-## Pemutar cutscene dan bagian main (kontrol Leo). Naskahnya di story.gd.
+## Pemutar cutscene dan bagian main di peta miring Zakrya. Naskahnya di story.gd, petanya di iso.gd.
 
 const Story := preload("res://story.gd")
-const NAMES := {"leo": "Leo", "ode": "Ode", "sam": "Sam", "thea": "Thea", "magdalena": "Magdalena",
-	"berto": "Berto", "pam": "Pam", "yaneer": "Yaneer", "melanie": "Melanie"}
-const HEROES := ["leo", "ode", "sam", "thea"]
+const Iso := preload("res://iso.gd")
+const NAMES := {"leo": "Leo", "ode": "Ode", "sam": "Sam", "thea": "Thea"}
 const ROW := {"down": 0, "up": 1, "left": 2, "right": 3}
-const SCALE := 2.4
-const STAGE_UP := -50.0
-const MAP := Vector2(960, 544)  # peta Zakrya; kamera mengikuti Leo
-## bagian peta yang tidak bisa diinjak (koordinat dunia)
-const WALLS := [Rect2(0, 0, 310, 168), Rect2(336, 0, 290, 190), Rect2(650, 0, 310, 168),
-	Rect2(394, 196, 40, 22), Rect2(510, 196, 40, 22), Rect2(30, 310, 110, 26), Rect2(800, 310, 120, 30)]
+const PLAY_ZOOM := 1.6
 
 var world: Node2D
-var back: Sprite2D
-var actors := {}
+var map: Node2D
+var actors := {}   # nama -> {node, pos, look, height}
 var ui: CanvasLayer
 var box: Panel
 var face: TextureRect
@@ -23,50 +17,91 @@ var who_label: Label
 var text_label: Label
 var hint: Label
 var fader: ColorRect
-var dim: ColorRect
 var card_title: Label
 var card_sub: Label
-var item_view: TextureRect
-var item_text: Label
+var objective: Label
 var skip_button: Button
 var talk_button: Button
+var turn_buttons: Array[Button] = []
 var music: AudioStreamPlayer
 var sound: AudioStreamPlayer
+var drizzle: AudioStreamPlayer
+var effect: AudioStreamPlayer
+var blip: AudioStreamPlayer
+var rain: CPUParticles2D
 
 var steps: Array = []
 var index := 0
-var waiting := false   # menunggu ketukan
-var busy := false      # sedang transisi
+var waiting := false
+var busy := false
 var typing: Tween
+var moving_camera: Tween
 var mode := "title"    # title, story, play
 var talked := {}
 var held := false
-var press := Vector2.ZERO  # posisi jari di layar
-var facing := "down"
+var press := Vector2.ZERO
 var walk_time := 0.0
 var near := ""
+var camera := Vector2(7, 6)  # titik peta yang dilihat
+var zoom := 1.2
+var view_angle := 45.0
+var shake := 0.0
+var letters := 0
+var street_time := 4.0
+var speaker := ""
 
 
 func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color("120d1c"))
+	var sky := CanvasLayer.new()
+	sky.layer = -1
+	add_child(sky)
+	var glow := TextureRect.new()
+	var gradient := GradientTexture2D.new()
+	gradient.gradient = Gradient.new()
+	gradient.gradient.colors = PackedColorArray([Color("2b2350"), Color("0d0914")])
+	gradient.fill_from = Vector2(0.5, 0)
+	gradient.fill_to = Vector2(0.5, 1)
+	glow.texture = gradient
+	glow.size = Vector2(640, 360)
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sky.add_child(glow)
 	world = Node2D.new()
-	world.y_sort_enabled = false
 	add_child(world)
-	back = Sprite2D.new()
-	back.centered = false
-	back.scale = Vector2(2, 2)
-	world.add_child(back)
-	music = _player(-12.0)
-	sound = _player(-6.0)
+	map = Iso.new()
+	world.add_child(map)
+	music = _player(-11.0, true)
+	sound = _player(-7.0, true)
+	drizzle = _player(-12.0, true)
+	effect = _player(-4.0, false)
+	blip = _player(-10.0, false)
 	_build_ui()
+	_apply_camera()
 	_title()
 
 
-func _player(volume: float) -> AudioStreamPlayer:
+func _player(volume: float, looping: bool) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.volume_db = volume
-	player.finished.connect(func() -> void: player.play())
+	if looping:
+		player.finished.connect(func() -> void: player.play())
 	add_child(player)
 	return player
+
+
+func _loop(player: AudioStreamPlayer, sound_name: String) -> void:
+	var path := "res://a/amb/%s.wav" % sound_name
+	if sound_name == "":
+		player.stop()
+		player.stream = null
+	elif player.stream == null or player.stream.resource_path != path:
+		player.stream = load(path)
+		player.play()
+
+
+func _once(player: AudioStreamPlayer, sound_name: String) -> void:
+	player.stream = load("res://a/amb/%s.wav" % sound_name)
+	player.play()
 
 
 func _label(parent: Node, pos: Vector2, size: Vector2, font: int, colour: Color) -> Label:
@@ -95,48 +130,57 @@ func _button(text: String, pos: Vector2, size: Vector2, action: Callable) -> But
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	add_child(ui)
+	rain = CPUParticles2D.new()
+	rain.position = Vector2(340, -20)
+	rain.amount = 130
+	rain.lifetime = 0.75
+	rain.preprocess = 1.0
+	rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	rain.emission_rect_extents = Vector2(360, 4)
+	rain.direction = Vector2(-0.18, 1)
+	rain.spread = 2.0
+	rain.gravity = Vector2.ZERO
+	rain.initial_velocity_min = 480.0
+	rain.initial_velocity_max = 560.0
+	var drop := Image.create(1, 9, false, Image.FORMAT_RGBA8)
+	drop.fill(Color(0.75, 0.85, 1.0, 0.45))
+	rain.texture = ImageTexture.create_from_image(drop)
+	rain.emitting = false
+	ui.add_child(rain)
+
 	box = Panel.new()
-	box.position = Vector2(0, 250)
-	box.size = Vector2(640, 110)
+	box.position = Vector2(10, 262)
+	box.size = Vector2(620, 92)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.16, 0.11, 0.13, 0.94)
-	style.border_color = Color("d9a45b")
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(4)
+	style.bg_color = Color(0.09, 0.07, 0.13, 0.9)
+	style.border_color = Color("c9b184")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(5)
 	box.add_theme_stylebox_override("panel", style)
 	ui.add_child(box)
 	face = TextureRect.new()
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.position = Vector2(8, 3)
-	face.size = Vector2(132, 104)
+	face.position = Vector2(6, -24)
+	face.size = Vector2(148, 115)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(face)
-	who_label = _label(box, Vector2(146, 8), Vector2(300, 22), 17, Color("ffd27a"))
-	text_label = _label(box, Vector2(146, 32), Vector2(456, 68), 15, Color("fff2dc"))
-	hint = _label(box, Vector2(576, 80), Vector2(30, 20), 14, Color("d9a45b"))
+	who_label = _label(box, Vector2(162, 6), Vector2(300, 22), 16, Color("ffd27a"))
+	text_label = _label(box, Vector2(162, 28), Vector2(444, 62), 14, Color("fff2dc"))
+	hint = _label(box, Vector2(596, 68), Vector2(20, 20), 14, Color("c9b184"))
 	hint.text = "»"
 
-	dim = ColorRect.new()
-	dim.color = Color(0.07, 0.04, 0.08, 0.7)
-	dim.size = Vector2(640, 360)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(dim)
-	item_view = TextureRect.new()
-	item_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	item_view.position = Vector2(248, 46)
-	item_view.size = Vector2(144, 144)
-	item_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(item_view)
-	item_text = _label(ui, Vector2(80, 196), Vector2(480, 50), 15, Color.WHITE)
-	item_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	item_text.add_theme_color_override("font_outline_color", Color("1c1018"))
-	item_text.add_theme_constant_override("outline_size", 6)
+	objective = _label(ui, Vector2(20, 8), Vector2(600, 26), 14, Color.WHITE)
+	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objective.add_theme_color_override("font_outline_color", Color("1c1018"))
+	objective.add_theme_constant_override("outline_size", 6)
+	talk_button = _button("Ngobrol", Vector2(510, 296), Vector2(116, 50), _talk)
+	turn_buttons = [_button("« Putar", Vector2(14, 306), Vector2(86, 42), _turn.bind(-90.0)),
+		_button("Putar »", Vector2(108, 306), Vector2(86, 42), _turn.bind(90.0))]
 
-	talk_button = _button("Ngobrol", Vector2(510, 290), Vector2(112, 52), _talk)
 	fader = ColorRect.new()
-	fader.color = Color("120c14")
+	fader.color = Color("0d0914")
 	fader.size = Vector2(640, 360)
 	fader.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(fader)
@@ -150,10 +194,10 @@ func _build_ui() -> void:
 
 func _clear_overlay() -> void:
 	box.hide()
-	dim.hide()
-	item_view.hide()
-	item_text.hide()
+	objective.hide()
 	talk_button.hide()
+	for button in turn_buttons:
+		button.hide()
 
 
 func _title() -> void:
@@ -161,60 +205,118 @@ func _title() -> void:
 	skip_button.hide()
 	card_title.text = "THE LOST OF INDUZA"
 	card_sub.text = "Ketuk untuk mulai"
+	card_title.show()
+	card_sub.show()
 
 
 func _start() -> void:
 	mode = "story"
-	world.position.y = STAGE_UP
 	steps = Story.STEPS
 	index = 0
 	skip_button.show()
 	_next()
 
 
-## Putar suara berulang; nama kosong berarti diam
-func _loop(player: AudioStreamPlayer, sound_name: String) -> void:
-	var path := "res://a/amb/%s.wav" % sound_name
-	if sound_name == "":
-		player.stop()
-		player.stream = null
-	elif player.stream == null or player.stream.resource_path != path:
-		player.stream = load(path)
-		player.play()
+# ---------------- tokoh dan kamera ----------------
+
+func _show_actor(who: String, x: float, y: float, look: String) -> void:
+	if not actors.has(who):
+		var node := Sprite2D.new()
+		node.texture = load("res://a/spr/%s.png" % who)
+		node.region_enabled = true
+		node.offset = Vector2(0, -22)
+		node.z_as_relative = false
+		world.add_child(node)
+		var stool := Polygon2D.new()
+		stool.polygon = PackedVector2Array([Vector2(-6, -9), Vector2(6, -9), Vector2(5, 1), Vector2(-5, 1)])
+		stool.color = Color("5c3a28")
+		stool.show_behind_parent = true
+		var shadow := Polygon2D.new()
+		var ring := PackedVector2Array()
+		for i in 12:
+			ring.append(Vector2(cos(i * TAU / 12) * 9, sin(i * TAU / 12) * 3.5))
+		shadow.polygon = ring
+		shadow.color = Color(0, 0, 0, 0.35)
+		shadow.show_behind_parent = true
+		node.add_child(shadow)
+		node.add_child(stool)
+		actors[who] = {"node": node, "stool": stool}
+	var actor: Dictionary = actors[who]
+	actor.pos = Vector2(x, y)
+	actor.look = look
+	actor.height = map.height_at(actor.pos)
+	actor.column = 0
+	actor.seated = false
+	for table: Vector2 in map.TABLES:
+		if actor.pos.distance_to(table) < 0.9:
+			actor.seated = true
 
 
-func _sheet(key: String) -> Texture2D:
-	return load("res://a/spr/%s.png" % key.split(":")[0])
+## Arah sprite mengikuti posisi di layar, jadi tetap benar saat kamera berputar
+func _direction(vector: Vector2) -> String:
+	var screen: Vector2 = map.project(map.CENTER + vector, 0.0)
+	if absf(screen.x) > absf(screen.y) * 1.1:
+		return "right" if screen.x > 0 else "left"
+	return "down" if screen.y > 0 else "up"
 
 
-func _show_actor(key: String, x: float, y: float, dir: String) -> void:
-	var sprite: Sprite2D = actors.get(key)
-	if sprite == null:
-		sprite = Sprite2D.new()
-		sprite.texture = _sheet(key)
-		sprite.region_enabled = true
-		sprite.offset = Vector2(0, -23)
-		world.add_child(sprite)
-		actors[key] = sprite
-	var k := SCALE * (0.74 if key.ends_with(":kecil") else 1.0)
-	sprite.scale = Vector2(k, k)
-	sprite.position = Vector2(x, y)
-	sprite.region_rect = Rect2(0, ROW[dir] * 48 if key.split(":")[0] in HEROES else 0, 40, 48)
-	_sort()
+func _place_actors() -> void:
+	for who: String in actors:
+		var actor: Dictionary = actors[who]
+		var node: Sprite2D = actor.node
+		node.position = map.project(actor.pos, actor.height).round()
+		node.z_index = map.depth(actor.pos) + 34
+		var facing := "down"
+		if actor.look == "meja":
+			facing = _direction((map.TABLES[0] - actor.pos).normalized())
+		elif actor.look in ROW:
+			facing = actor.look
+		elif actors.has(actor.look):
+			facing = _direction((actors[actor.look].pos - actor.pos).normalized())
+		# yang sedang bicara sedikit membal
+		var bounce := 0.0
+		if who == speaker and box.visible and text_label.visible_ratio < 1.0:
+			bounce = -2.0 * absf(sin(Time.get_ticks_msec() / 90.0))
+		# duduk: bagian betis tidak digambar, badan turun ke kursi
+		actor.stool.visible = actor.seated
+		node.offset = Vector2(0, (-25.0 if actor.seated else -22.0) + bounce)
+		node.region_rect = Rect2(actor.column * 40, ROW[facing] * 48, 40, 39 if actor.seated else 48)
 
 
-func _sort() -> void:
-	var list := actors.values()
-	list.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.position.y < b.position.y)
-	for i in list.size():
-		world.move_child(list[i], i + 1)
+func _apply_camera() -> void:
+	if map.angle != view_angle:
+		map.turn(view_angle)
+	_place_actors()
+	var focus: Vector2 = map.project(camera, 1.5)
+	var centre := Vector2(320, 185 if mode == "play" else 160)
+	var jitter := Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
+	world.scale = Vector2(zoom, zoom)
+	world.position = (centre - focus * zoom + jitter).round()
 
 
-func _hide_actor(key: String) -> void:
-	if actors.has(key):
-		actors[key].queue_free()
-		actors.erase(key)
+func _shot(angle: float, to_zoom: float, at: Vector2, seconds: float) -> void:
+	if moving_camera:
+		moving_camera.kill()
+	if seconds <= 0.0:
+		view_angle = angle
+		zoom = to_zoom
+		camera = at
+		return
+	moving_camera = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	moving_camera.tween_property(self, "view_angle", angle, seconds)
+	moving_camera.tween_property(self, "zoom", to_zoom, seconds)
+	moving_camera.tween_property(self, "camera", at, seconds)
 
+
+func _turn(by: float) -> void:
+	if mode != "play" or (moving_camera and moving_camera.is_running()):
+		return
+	_once(effect, "tanya")
+	moving_camera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	moving_camera.tween_property(self, "view_angle", view_angle + by, 0.6)
+
+
+# ---------------- naskah ----------------
 
 func _next() -> void:
 	waiting = false
@@ -223,43 +325,42 @@ func _next() -> void:
 		var step: Array = steps[index]
 		index += 1
 		match step[0]:
-			"bg":
-				await _fade(1.0, 0.25)
-				back.texture = load("res://a/bg/%s.png" % step[1])
-				await _fade(0.0, 0.35)
 			"amb":
 				_loop(sound, step[1])
 			"song":
 				_loop(music, step[1])
+			"sfx":
+				_once(effect, step[1])
+			"rain":
+				rain.emitting = step[1]
+				_loop(drizzle, "hujan" if step[1] else "")
+			"shake":
+				shake = 4.0
+			"shot":
+				_shot(step[1], step[2], Vector2(step[3], step[4]), step[5])
 			"show":
 				_show_actor(step[1], step[2], step[3], step[4])
-			"hide":
-				_hide_actor(step[1])
 			"card":
-				world.position = Vector2(0, STAGE_UP)
 				await _card(step[1], step[2])
 				return
 			"say":
+				await _reveal()
 				_say(step[1], step[2], step[3])
 				return
 			"narr":
+				await _reveal()
 				_say("", "", step[1])
 				return
-			"item":
-				item_view.texture = load("res://a/item/%s.png" % step[1])
-				item_text.text = step[2]
-				item_text.position = Vector2(80, 196)
-				item_text.size = Vector2(480, 50)
-				dim.show()
-				item_view.show()
-				item_text.show()
-				waiting = true
+			"resume":
+				_resume()
 				return
 			"play":
 				_play()
 				return
-	if mode == "story":
-		_title_again()
+			"done":
+				_title_again()
+				return
+	_title_again()
 
 
 func _fade(to: float, seconds: float) -> void:
@@ -270,10 +371,13 @@ func _fade(to: float, seconds: float) -> void:
 	busy = false
 
 
+func _reveal() -> void:
+	if fader.modulate.a > 0.0:
+		await _fade(0.0, 0.6)
+
+
 func _card(title: String, sub: String) -> void:
-	await _fade(1.0, 0.4)
-	for key in actors.keys():
-		_hide_actor(key)
+	await _fade(1.0, 0.5)
 	card_title.text = title
 	card_sub.text = sub
 	card_title.show()
@@ -282,23 +386,26 @@ func _card(title: String, sub: String) -> void:
 
 
 func _say(who: String, expression: String, text: String) -> void:
+	speaker = who
+	# kamera condong ke yang sedang bicara
+	if who != "" and actors.has(who) and not (moving_camera and moving_camera.is_running()):
+		moving_camera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		moving_camera.tween_property(self, "camera", map.TABLES[0].lerp(actors[who].pos, 0.6), 0.6)
 	box.show()
 	who_label.text = NAMES.get(who, "")
-	var path := "res://a/face/%s/%s.png" % [who, expression]
-	if who in HEROES and not ResourceLoader.exists(path):
-		path = "res://a/face/%s/senyum.png" % who
-	var has_face := who in HEROES
-	face.visible = has_face
-	if has_face:
+	face.visible = who != ""
+	if who != "":
+		var path := "res://a/face/%s/%s.png" % [who, expression]
+		if not ResourceLoader.exists(path):
+			path = "res://a/face/%s/senyum.png" % who
 		face.texture = load(path)
-	var left := 146.0 if has_face else 24.0
-	who_label.position.x = left
-	text_label.position = Vector2(left, 32 if who != "" else 20)
-	text_label.size.x = 602 - left
+	text_label.position = Vector2(162 if who != "" else 22, 28 if who != "" else 18)
+	text_label.size.x = 606 - text_label.position.x
 	text_label.text = text
 	text_label.visible_ratio = 0.0
+	letters = 0
 	typing = create_tween()
-	typing.tween_property(text_label, "visible_ratio", 1.0, text.length() * 0.022)
+	typing.tween_property(text_label, "visible_ratio", 1.0, text.length() * 0.028)
 	waiting = true
 
 
@@ -321,7 +428,6 @@ func _advance() -> void:
 	_next()
 
 
-## Loncat ke awal bagian berikutnya
 func _skip() -> void:
 	if busy or mode != "story":
 		return
@@ -331,9 +437,6 @@ func _skip() -> void:
 				typing.kill()
 			card_title.hide()
 			card_sub.hide()
-			for k in range(index, i):
-				if steps[k][0] == "song":
-					_loop(music, steps[k][1])
 			index = i + 1
 			_next()
 			return
@@ -343,23 +446,27 @@ func _skip() -> void:
 
 func _play() -> void:
 	mode = "play"
+	speaker = ""
 	skip_button.hide()
-	for key in actors.keys():
-		_hide_actor(key)
-	_show_actor("ode", 190, 300, "right")
-	_show_actor("sam", 520, 250, "down")
-	_show_actor("thea", 760, 350, "left")
-	_show_actor("leo", 330, 300, "down")
-	_camera()
-	await _fade(0.0, 0.4)
-	_objective()
+	_show_actor("ode", 3.85, 6.2, "meja")
+	_show_actor("sam", 4.6, 5.45, "meja")
+	_show_actor("thea", 4.6, 6.95, "meja")
+	_show_actor("leo", 6.4, 6.8, "down")
+	_shot(45.0, PLAY_ZOOM, actors.leo.pos, 0.0)
+	_apply_camera()
+	await _fade(0.0, 0.5)
+	_resume()
 
 
-func _objective() -> void:
-	item_text.text = "Ajak ngobrol crew (%d/3). Tahan layar atau pakai panah buat jalan." % talked.size()
-	item_text.position = Vector2(20, 10)
-	item_text.size = Vector2(600, 30)
-	item_text.show()
+func _resume() -> void:
+	mode = "play"
+	waiting = false
+	speaker = ""
+	_shot(view_angle, PLAY_ZOOM, actors.leo.pos, 0.7)
+	for button in turn_buttons:
+		button.show()
+	objective.text = "Ajak ngobrol crew (%d/3). Tahan layar buat jalan, Putar buat ganti sudut." % talked.size()
+	objective.show()
 
 
 func _talk() -> void:
@@ -368,117 +475,116 @@ func _talk() -> void:
 	var who := near
 	mode = "story"
 	held = false
-	world.position.y = clampf(250.0 - actors["leo"].position.y, -MAP.y + 360.0, 0.0) - 40.0
-	_show_actor("leo", actors["leo"].position.x, actors["leo"].position.y, facing)
+	actors.leo.column = 0
+	actors.leo.look = who
+	talked[who] = true
 	steps = []
 	for line in Story.TALK[who]:
 		steps.append(["say", line[0], line[1], line[2]])
-	talked[who] = true
 	if talked.size() == 3:
+		steps.append_array([["song", "misteri"], ["sfx", "tegang"]])
 		steps.append_array(Story.ENDING)
+		steps.append(["done"])
 	else:
 		steps.append(["resume"])
-	steps.append(["done"])
 	index = 0
-	_talk_step()
-
-
-func _talk_step() -> void:
-	_clear_overlay()
-	var step: Array = steps[index]
-	index += 1
-	match step[0]:
-		"say":
-			_say(step[1], step[2], step[3])
-		"card":
-			await _card(step[1], step[2])
-		"resume":
-			waiting = false
-			mode = "play"
-			_camera()
-			_objective()
-		"done":
-			_title_again()
+	_once(effect, "lembut")
+	var middle: Vector2 = (actors.leo.pos + actors[who].pos) / 2
+	_shot(view_angle + 20.0 if who != "sam" else view_angle - 20.0, 2.4, middle, 0.9)
+	_next()
 
 
 func _title_again() -> void:
 	talked.clear()
-	for key in actors.keys():
-		_hide_actor(key)
-	back.texture = null
+	for who: String in actors:
+		actors[who].node.queue_free()
+	actors.clear()
+	rain.emitting = false
+	for player in [music, sound, drizzle]:
+		_loop(player, "")
 	fader.modulate.a = 1.0
 	waiting = false
+	_clear_overlay()
 	_title()
-	card_title.show()
-	card_sub.show()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	var tap: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
-	var key: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_A]
+	var key: bool = event is InputEventKey and event.pressed and not event.echo
 	if mode == "play":
 		if tap:
 			held = event.pressed
 			press = event.position
 		elif event is InputEventMouseMotion and held:
 			press = event.position
-		elif key:
+		elif key and event.keycode == KEY_Q:
+			_turn(-90.0)
+		elif key and event.keycode == KEY_E:
+			_turn(90.0)
+		elif key and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_A]:
 			_talk()
 		return
-	if key or (tap and event.pressed):
-		if mode == "story" and not steps.is_empty() and steps != Story.STEPS:
-			if box.visible and text_label.visible_ratio < 1.0:
-				typing.kill()
-				text_label.visible_ratio = 1.0
-			elif waiting and not busy:
-				card_title.hide()
-				card_sub.hide()
-				_talk_step()
-			return
+	if (tap and event.pressed) or (key and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_A]):
 		_advance()
 
 
 func _process(delta: float) -> void:
+	shake = maxf(0.0, shake - delta * 9.0)
 	hint.visible = waiting and text_label.visible_ratio >= 1.0
-	if mode != "play" or busy:
-		return
-	var leo: Sprite2D = actors["leo"]
-	var direction := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if box.visible and speaker != "" and text_label.visible_ratio < 1.0:
+		var shown := int(text_label.visible_ratio * text_label.text.length())
+		if shown >= letters + 3:
+			letters = shown
+			_once(blip, "blip_" + speaker)
+	if mode != "title" and rain.emitting:  # bunyi jalanan sesekali
+		street_time -= delta
+		if street_time <= 0.0:
+			street_time = randf_range(6.0, 11.0)
+			if not effect.playing:
+				_once(effect, ["motor", "piring", "bel"][randi() % 3])
+	if mode == "play" and not busy:
+		_walk(delta)
+	_apply_camera()
+
+
+func _walk(delta: float) -> void:
+	var leo: Dictionary = actors.leo
+	var screen := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if held:
-		var to := press - world.position - leo.position
-		direction = to.normalized() if to.length() > 8.0 else Vector2.ZERO
-	var column := 0
-	if direction != Vector2.ZERO:
-		var side := absf(direction.x) >= absf(direction.y)
-		facing = ("right" if direction.x > 0 else "left") if side else ("down" if direction.y > 0 else "up")
-		var speed := 70.0 if side else 90.0
-		# gerak per sumbu supaya bisa menyusur tembok
-		var step := direction * speed * delta
+		var to: Vector2 = press - leo.node.get_global_transform().origin
+		screen = to.normalized() if to.length() > 10.0 else Vector2.ZERO
+	leo.column = 0
+	if screen != Vector2.ZERO:
+		# arah di layar diubah ke arah di peta sesuai sudut kamera
+		var step: Vector2 = Vector2(screen.x, screen.y * 2.0).normalized().rotated(-deg_to_rad(view_angle)) * 2.4 * delta
 		for part in [Vector2(step.x, 0), Vector2(0, step.y)]:
-			var next: Vector2 = (leo.position + part).clamp(Vector2(20, 60), MAP - Vector2(20, 6))
-			if not _blocked(next):
-				leo.position = next
-		walk_time += delta * (8.0 if side else 11.0)
-		column = 1 + int(walk_time) % 8
-		_sort()
-	_camera()
-	leo.region_rect = Rect2(column * 40, ROW[facing] * 48, 40, 48)
+			if _walkable(leo.pos + part, leo.pos):
+				leo.pos += part
+		leo.look = _direction(step.normalized())
+		walk_time += delta * 9.0
+		leo.column = 1 + int(walk_time) % 8
+	leo.height = move_toward(leo.height, map.height_at(leo.pos), delta * 7.0)
+	if not (moving_camera and moving_camera.is_running()):
+		camera = camera.lerp(leo.pos, minf(1.0, delta * 5.0))
 	near = ""
-	for who in ["ode", "sam", "thea"]:
-		if leo.position.distance_to(actors[who].position) < 70.0:
+	for who: String in ["ode", "sam", "thea"]:
+		if leo.pos.distance_to(actors[who].pos) < 1.5:
 			near = who
 	talk_button.visible = near != ""
 	if near != "":
 		talk_button.text = "Ngobrol: %s" % NAMES[near]
 
 
-func _blocked(point: Vector2) -> bool:
-	for wall in WALLS:
-		if wall.has_point(point):
-			return true
-	return false
-
-
-func _camera() -> void:
-	var view: Vector2 = actors["leo"].position - Vector2(320, 190)
-	world.position = -view.clamp(Vector2.ZERO, MAP - Vector2(640, 360)).round()
+func _walkable(point: Vector2, from: Vector2) -> bool:
+	var cell := Vector2i(point.floor())
+	if not map.cells.has(cell) or map.cells[cell].kind in ["air", "gedung", "gedung2"]:
+		return false
+	if cell.y == 2 and cell.x >= 3 and cell.x <= 5:  # meja warung
+		return false
+	for who: String in ["ode", "sam", "thea"]:
+		if point.distance_to(actors[who].pos) < 0.45:
+			return false
+	for table: Vector2 in map.TABLES:
+		if point.distance_to(table) < 0.65:
+			return false
+	return absf(map.height_at(point) - map.height_at(from)) <= 1.0

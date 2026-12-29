@@ -412,3 +412,39 @@ santai = blips([0.0] * int(RATE * 8), tune, 0.12, 0.7)
 santai = blips(santai, [(i, f) for i, f in enumerate([131, 175, 196, 147, 131, 175, 196, 131])], 0.11, 0.8)
 write("santai", santai)
 print("aset LOST siap")
+
+# ---- efek suara percakapan dan jalanan (dibuat sendiri) ----
+def tone(seconds, freq, gain, slide=0.0, wobble=0.0, attack=0.005):
+    n, out, phase = int(RATE * seconds), [], 0.0
+    for i in range(n):
+        t = i / RATE
+        phase += 2 * math.pi * (freq + slide * t + wobble * math.sin(t * 30)) / RATE
+        out.append(math.sin(phase) * gain * min(1, t / attack) * (1 - i / n))
+    return out
+
+def join(*parts, gap=0.0):
+    out = []
+    for p in parts:
+        out += p + [0.0] * int(RATE * gap)
+    return out
+
+for who, freq in (("leo", 320), ("ode", 430), ("sam", 250), ("thea", 560)):
+    write(f"blip_{who}", tone(0.055, freq, 0.22) + [0.0] * 1500)
+write("kaget", join(tone(0.32, 420, 0.35, slide=1500), tone(0.15, 900, 0.2)))
+write("tanya", join(tone(0.12, 520, 0.25), tone(0.22, 700, 0.25, slide=300), gap=0.03))
+write("ketawa", join(*[tone(0.09, f, 0.25, slide=-600) for f in (700, 760, 660, 600)], gap=0.04))
+write("tegang", [a + b + c for a, b, c in zip(tone(2.2, 62, 0.35, attack=0.4), tone(2.2, 93, 0.2, attack=0.6), tone(2.2, 311, 0.05, wobble=4, attack=0.8))])
+write("lembut", join(tone(0.3, 523, 0.18), tone(0.5, 659, 0.18), gap=0.02))
+write("piring", join(tone(0.18, 2400, 0.14), tone(0.25, 3100, 0.1), gap=0.09))
+write("bel", [a + b for a, b in zip(tone(1.1, 1318, 0.14), tone(1.1, 1976, 0.07))])
+r = random.Random(21)
+motor, last = [], 0.0
+for i in range(int(RATE * 3.2)):
+    t = i / RATE
+    env = math.exp(-((t - 1.6) ** 2) / 0.45)
+    last += (r.uniform(-1, 1) - last) * 0.12
+    motor.append(env * (0.14 * (1 if math.sin(2 * math.pi * (84 - 9 * t) * t) > 0 else -1) + last * 0.5))
+write("motor", motor)
+drone = blips([0.0] * int(RATE * 9), [(0.0, 110), (2.25, 104), (4.5, 98), (6.75, 104)], 0.16, 2.4)
+write("misteri", blips(drone, [(0.6, 440), (1.6, 415), (2.9, 440), (4.1, 523), (5.2, 494), (6.4, 415), (7.6, 392)], 0.09, 1.3))
+print("efek suara siap")
