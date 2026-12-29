@@ -29,13 +29,16 @@ for p in fringe:
     px[p] = (30, 14, 32, 255)
 
 # ---- wajah dialog ----
-COLS, ROWS = [0, 345, 630, 920, 1215, 1536], [0, 252, 496, 752]
-for i, name in enumerate(NAMES):
+COLS, ROWS = [0, 345, 650, 940, 1228, 1536], [0, 254, 497, 752]
+URUTAN = ["pede", "ketawa", "kaget", "pusing", "marah", "bingung", "makan", "semangat", "senyum", "panik",
+          "capek", "malu", "mikir", "nangis", "cengengesan"]  # urutan di lembar ekspresi
+assert sorted(URUTAN) == sorted(NAMES)
+for i, name in enumerate(URUTAN):
     cell = ref.crop((COLS[i % 5], ROWS[i // 5], COLS[i % 5 + 1], ROWS[i // 5 + 1]))
     bottom = cell.getbbox()[3]
     left, _, right, _ = cell.crop((0, bottom - 16, cell.width, bottom)).getbbox()
-    canvas = Image.new("RGBA", (320, 248), CLEAR)
-    canvas.paste(cell, (160 - (left + right) // 2, 248 - bottom), cell)
+    canvas = Image.new("RGBA", (330, 255), CLEAR)
+    canvas.paste(cell, (165 - (left + right) // 2, 255 - bottom), cell)
     canvas.resize((256, 198), Image.LANCZOS).save(OUT / "ode" / (name + ".png"))
 
 # ---- sprite di dunia ----
