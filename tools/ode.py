@@ -1,0 +1,124 @@
+"""Potong Ode: 15 ekspresi (ode_faces.png) dan sprite dunia (ode_set.png: pose + jalan kiri/kanan).
+Jalankan sebelum ale_faces.py dan leo_from_ref.py."""
+from pathlib import Path
+from PIL import Image
+from ale_walk import swap_legs
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / "leo_test"
+(OUT / "ode").mkdir(parents=True, exist_ok=True)
+CLEAR = (0, 0, 0, 0)
+FW, FH = 40, 48
+NAMES = ["senyum", "ketawa", "semangat", "pede", "kaget", "bingung", "mikir", "cengengesan", "malu", "marah",
+         "capek", "panik", "pusing", "nangis", "makan"]
+
+ref = Image.open(ROOT / "art" / "ode_faces.png").convert("RGBA")
+px = ref.load()
+background = {(x, y) for y in range(ref.height) for x in range(ref.width)
+              if px[x, y][0] > 180 and px[x, y][2] > 180 and px[x, y][1] < 80}
+fringe = []  # sisa magenta hanya di tepi, supaya warna ungu di dalam gambar tidak ikut berubah
+for x, y in background:
+    for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+        if 0 <= nx < ref.width and 0 <= ny < ref.height and (nx, ny) not in background:
+            r, g, b, _ = px[nx, ny]
+            if r > 90 and b > 90 and g < min(r, b) * 0.55:
+                fringe.append((nx, ny))
+for p in background:
+    px[p] = CLEAR
+for p in fringe:
+    px[p] = (30, 14, 32, 255)
+
+# ---- wajah dialog ----
+COLS, ROWS = [0, 345, 630, 920, 1215, 1536], [0, 252, 496, 752]
+for i, name in enumerate(NAMES):
+    cell = ref.crop((COLS[i % 5], ROWS[i // 5], COLS[i % 5 + 1], ROWS[i // 5 + 1]))
+    bottom = cell.getbbox()[3]
+    left, _, right, _ = cell.crop((0, bottom - 16, cell.width, bottom)).getbbox()
+    canvas = Image.new("RGBA", (320, 248), CLEAR)
+    canvas.paste(cell, (160 - (left + right) // 2, 248 - bottom), cell)
+    canvas.resize((256, 198), Image.LANCZOS).save(OUT / "ode" / (name + ".png"))
+
+# ---- sprite di dunia ----
+sheet_ref = Image.open(ROOT / "art" / "ode_set.png").convert("RGBA")
+sheet_ref.putdata([CLEAR if p[0] > 170 and p[2] > 170 and p[1] < 110 else p for p in sheet_ref.get_flattened_data()])
+
+def figures(box):
+    """Potongan tiap sosok dalam satu baris, dipisah kolom kosong."""
+    area = sheet_ref.crop(box)
+    alpha = area.getchannel("A")
+    used = [alpha.crop((x, 0, x + 1, area.height)).getbbox() is not None for x in range(area.width)]
+    out, start = [], None
+    for x, filled in enumerate(used + [False]):
+        if filled and start is None:
+            start = x
+        elif not filled and start is not None:
+            if x - start > 30:
+                part = area.crop((start, 0, x, area.height))
+                out.append(part.crop((0, 0, part.width, area.height)))
+            start = None
+    return out
+
+def row(box):
+    """Kecilkan satu baris dengan skala yang sama: kepala di tengah, garis tanah di dasar frame."""
+    parts = figures(box)
+    boxes = [p.getbbox() for p in parts]
+    ground = max(b[3] for b in boxes)
+    scale = HEIGHT / max(b[3] - b[1] for b in boxes)
+    out = []
+    for part, b in zip(parts, boxes):
+        head = part.crop((0, b[1], part.width, b[1] + (b[3] - b[1]) // 3)).getbbox()
+        big = Image.new("RGBA", (round(FW / scale), round(FH / scale)), CLEAR)
+        big.paste(part, (round(big.width / 2 - (head[0] + head[2]) / 2), round(big.height - 1 / scale - ground)))
+        small = big.convert("RGBa").resize((FW, FH), Image.BOX).convert("RGBA")
+        small.putdata([(r, g, b_, 255) if a > 110 else CLEAR for r, g, b_, a in small.get_flattened_data()])
+        out.append(small)
+    return out
+
+HEIGHT = 41  # sedikit di bawah Leo
+front, _, back, _ = row((0, 0, 1536, 378))
+stand_left, stand_right = [row((0, 0, 1536, 378))[i] for i in (1, 3)]
+
+def walk_cycle(frames):
+    half = [frames[i] for i in (0, 1, 3, 6)]  # melangkah lebar, menapak, kaki belakang naik, maju
+    return half + [swap_legs(f, 40) for f in half]
+
+WALK = {"left": walk_cycle(row((0, 400, 1536, 678))), "right": walk_cycle(row((0, 695, 1536, 1000)))}
+STAND = {"left": stand_left, "right": stand_right}
+
+def step(img, i, high):
+    """Depan dan belakang: lompat kecil, satu kaki ditekuk lebih tinggi."""
+    hip, mid = FH - 10, FW // 2
+    left = [0, high, high, 1, 0, 2, 2, 0][i]
+    right = [0, 2, 2, 0, 0, high, high, 1][i]
+    bob = [0, -3, -3, 0, 0, -3, -3, 0][i]
+    out = Image.new("RGBA", (FW, FH), CLEAR)
+    for x0, x1, up in ((0, mid, left), (mid, FW, right)):
+        leg = img.crop((x0, hip - 3, x1, FH))
+        out.paste(leg, (x0, hip - 3 - up), leg)
+    body = img.crop((0, 0, FW, hip))
+    out.paste(body, (0, bob), body)
+    return out
+
+def bend(img, depth):
+    """Ambil barang: badan turun, kaki tetap."""
+    out = Image.new("RGBA", (FW, FH), CLEAR)
+    out.alpha_composite(img.crop((0, FH - 8, FW, FH)), (0, FH - 8))
+    out.alpha_composite(img.crop((0, 0, FW, FH - 8)), (0, depth))
+    return out
+
+# urutan sama dengan lembar Leo: diam, jalan 8, lari 8, ambil 4
+FRAMES = [("idle", 0)] + [("walk", i) for i in range(8)] + [("run", i) for i in range(8)] + [("pick", i) for i in range(4)]
+sheet = Image.new("RGBA", (FW * len(FRAMES), FH * 4), CLEAR)
+for line, direction in enumerate(("down", "up", "left", "right")):
+    for col, (mode, i) in enumerate(FRAMES):
+        side = direction in WALK
+        img = STAND[direction] if side else (front if direction == "down" else back)
+        if mode == "pick":
+            frame = bend(img, [2, 5, 5, 2][i])
+        elif mode == "idle":
+            frame = img
+        else:
+            frame = WALK[direction][i] if side else step(img, i, 5 if mode == "walk" else 6)
+        sheet.paste(frame, (col * FW, line * FH))
+sheet.save(OUT / "ode_sheet.png")
+print("ode selesai")

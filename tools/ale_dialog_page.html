@@ -23,26 +23,26 @@ a{color:#7fd8ff}
 </head>
 <body>
 <div id="box"><img id="face" alt=""><div id="right"><div id="name"></div><div id="text"></div><small id="tag"></small></div></div>
-<div id="tabs"><button data-who="Ale">Ale</button><button data-who="Denis">Denis</button></div>
+<div id="tabs"><button data-who="Leo">Leo</button><button data-who="Ode">Ode</button></div>
 <input id="type" placeholder="Ketik kalimat sendiri, lalu Enter">
 <div id="all"></div>
-<p><small>Ketuk kotak dialog untuk kalimat berikutnya. Contoh kalimatnya belum cerita final.</small> <a href="index.html">Tes jalan Ale</a></p>
+<p><small>Ketuk kotak dialog untuk kalimat berikutnya. Contoh kalimatnya belum cerita final.</small> <a href="index.html">Tes jalan Leo</a></p>
 <script>
-const ALL={Ale:__FACES__,Denis:__DENIS__}, RULES=__RULES__;
+const ALL={Leo:__FACES__,Ode:__ODE__}, RULES=__RULES__;
 const ORDER=["senyum","ketawa","semangat","pede","kaget","bingung","mikir","cengengesan","malu","marah","capek","panik","pusing","nangis","makan"];
 // ekspresi yang tidak dipunyai seorang tokoh diganti yang paling mirip
-const SWAP={Denis:{lega:"capek",serius:"mikir",sedih:"capek",ngantuk:"capek"},Ale:{}};
-let who="Ale";
+const SWAP={Ode:{lega:"capek",serius:"mikir",sedih:"capek",ngantuk:"capek"},Leo:{}};
+let who="Leo";
 const LINES=[
- ['Ale','Woy, tungguin gue! Jalannya licin, nih.','senyum'],
- ['Denis','Santai! Gue udah sering ke sini. Haha!',''],
- ['Ale','Den, jangan deket-deket jurang!','serius'],
- ['Denis','Gampang, liat nih, gue loncat.','pede'],
- ['Denis','Eh... hehe. Batunya goyang dikit.','cengengesan'],
- ['Ale','Hah?! Awas, Den!','kaget'],
- ['Denis','Aduh, gawat! Tolooong!','panik'],
- ['Ale','...Gue di mana? Denis?','bingung'],
- ['Denis','Hmm... laper. Ada yang jual gorengan nggak di sini?','makan']];
+ ['Leo','Woy, tungguin gue! Jalannya licin, nih.','senyum'],
+ ['Ode','Santai! Gue udah sering ke sini. Haha!',''],
+ ['Leo','Ode, jangan deket-deket jurang!','serius'],
+ ['Ode','Gampang, liat nih, gue loncat.','pede'],
+ ['Ode','Eh... hehe. Batunya goyang dikit.','cengengesan'],
+ ['Leo','Hah?! Awas, Ode!','kaget'],
+ ['Ode','Aduh, gawat! Tolooong!','panik'],
+ ['Leo','...Gue di mana? Ode?','bingung'],
+ ['Ode','Hmm... laper. Ada yang jual gorengan nggak di sini?','makan']];
 const $=id=>document.getElementById(id);
 let n=0,timer;
 function guess(t){const s=t.toLowerCase();for(const[name,re]of RULES)if(new RegExp(re).test(s))return name;return 'senyum';}

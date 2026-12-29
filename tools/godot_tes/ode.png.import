@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjvfrwdbrsqqr"
-path="res://.godot/imported/denis.png-8a2be99c95d53be302d52dff52db5d7b.ctex"
+uid="uid://dipkmjfe78dnt"
+path="res://.godot/imported/ode.png-c8449fd792d665200a572a42c6ed742f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://denis.png"
-dest_files=["res://.godot/imported/denis.png-8a2be99c95d53be302d52dff52db5d7b.ctex"]
+source_file="res://ode.png"
+dest_files=["res://.godot/imported/ode.png-c8449fd792d665200a572a42c6ed742f.ctex"]
 
 [params]
 

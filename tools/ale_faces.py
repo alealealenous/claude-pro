@@ -41,8 +41,8 @@ def uri(img):
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 page = (ROOT / "ale_dialog_page.html").read_text()
-denis = {f.stem: uri(Image.open(f)) for f in sorted((OUT / "denis").glob("*.png"))}
-page = page.replace("__FACES__", json.dumps({n: uri(f) for n, f in faces.items()})).replace("__DENIS__", json.dumps(denis))
+ode = {f.stem: uri(Image.open(f)) for f in sorted((OUT / "ode").glob("*.png"))}
+page = page.replace("__FACES__", json.dumps({n: uri(f) for n, f in faces.items()})).replace("__ODE__", json.dumps(ode))
 page = page.replace("__RULES__", json.dumps(data["aturan"]))
 (OUT / "dialog.html").write_text(page)
 print("wajah:", len(faces))

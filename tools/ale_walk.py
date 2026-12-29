@@ -25,12 +25,12 @@ def small(cell, box, ground):
     out.putdata([(r, g, b, 255) if a > 110 else (0, 0, 0, 0) for r, g, b, a in out.get_flattened_data()])
     return out
 
-def swap_legs(img):
+def swap_legs(img, top=37):
     """Baris bawah dari ChatGPT sama persis: tukar terang-gelap supaya kaki yang di depan bergantian."""
     out = img.copy()
     px = out.load()
-    seen = set()
-    for sy in range(37, 48):  # di bawah celana pendek: betis dan sepatu
+    seen, parts = set(), []
+    for sy in range(top, 48):  # di bawah celana pendek: betis dan sepatu
         for sx in range(40):
             if (sx, sy) in seen or not px[sx, sy][3] or sum(px[sx, sy][:3]) < 120:
                 continue
@@ -40,14 +40,18 @@ def swap_legs(img):
                 x, y = todo.pop()
                 part.append((x, y))
                 for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                    if 0 <= n[0] < 40 and 37 <= n[1] < 48 and n not in seen and px[n][3] and sum(px[n][:3]) >= 120:
+                    if 0 <= n[0] < 40 and top <= n[1] < 48 and n not in seen and px[n][3] and sum(px[n][:3]) >= 120:
                         seen.add(n)
                         todo.append(n)
-            light = sum(sum(px[p][:3]) for p in part) / len(part)
-            factor = 0.72 if light > 430 else 1.35  # kaki dekat digelapkan, kaki jauh diterangkan
-            for p in part:
-                r, g, b, a = px[p]
-                px[p] = (min(255, int(r * factor)), min(255, int(g * factor)), min(255, int(b * factor)), a)
+            parts.append((sum(sum(px[p][:3]) for p in part) / len(part), part))
+    if not parts:
+        return out
+    cut = 430 if top == 37 else (max(v for v, _ in parts) + min(v for v, _ in parts)) / 2
+    for light, part in parts:
+        factor = 0.72 if light > cut else 1.35  # kaki dekat digelapkan, kaki jauh diterangkan
+        for p in part:
+            r, g, b, a = px[p]
+            px[p] = (min(255, int(r * factor)), min(255, int(g * factor)), min(255, int(b * factor)), a)
     return out
 
 WALK = [small(cells[i], boxes[i], BASE[0]) for i in range(4)]

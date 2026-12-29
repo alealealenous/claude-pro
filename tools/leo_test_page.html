@@ -14,11 +14,11 @@ button{position:fixed;border:3px solid #8a4b22;background:#ffd796;color:#4a2a18;
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="info"><b id="nm">Ale</b><br><span id="mode">diam</span></div>
+<div id="info"><b id="nm">Leo</b><br><span id="mode">diam</span></div>
 <button id="a">Ambil</button><button id="b">Lari</button><button id="z">Zoom</button><button id="who">Ganti</button>
 <script>
 const FW=40,FH=48,c=document.getElementById('c'),g=c.getContext('2d'),sheet=new Image();
-const CHARS=[{name:'Ale',src:'data:image/png;base64,__SHEET__',walk:8},{name:'Denis',src:'data:image/png;base64,__DENIS__',walk:8}];
+const CHARS=[{name:'Leo',src:'data:image/png;base64,__SHEET__',walk:8},{name:'Ode',src:'data:image/png;base64,__ODE__',walk:8}];
 let who=0;sheet.src=CHARS[0].src;
 document.getElementById('who').onpointerdown=()=>{who=1-who;sheet.src=CHARS[who].src;document.getElementById('nm').textContent=CHARS[who].name;};
 const ROW={down:0,up:1,left:2,right:3};
