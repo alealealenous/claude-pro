@@ -43,6 +43,12 @@ jobs:
           $GODOT --headless --path tools/godot_tes --import
           $GODOT --headless --path tools/godot_tes --export-release Web
           test -s build/web/leo/godot/index.pck
+          # nama data game berbeda tiap update, supaya HP tidak memakai simpanan lama
+          cd build/web/leo/godot
+          PCK=index-${GITHUB_SHA::7}.pck
+          mv index.pck $PCK
+          sed -i "s/\"index.pck\"/\"$PCK\"/; s/\"executable\":\"index\"/\"executable\":\"index\",\"mainPack\":\"$PCK\"/" index.html
+          grep -q "\"mainPack\":\"$PCK\"" index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
