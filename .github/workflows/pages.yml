@@ -39,6 +39,10 @@ jobs:
           $GODOT --headless --export-release Web build/web/index.html
           test -s build/web/index.wasm && test -s build/web/index.pck
           mkdir -p build/web/leo && cp tools/leo_test/*.html build/web/leo/
+          mkdir -p build/web/leo/godot
+          $GODOT --headless --path tools/godot_tes --import
+          $GODOT --headless --path tools/godot_tes --export-release Web
+          test -s build/web/leo/godot/index.pck
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
