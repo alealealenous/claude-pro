@@ -44,8 +44,8 @@ func _ready() -> void:
 		add_child(piece)
 	# ibu warung di teras, dua mahasiswa di meja kiri
 	_idler(["ibu_masak", "ibu_masak", "ibu_front", "ibu_sapa", "ibu_left", "ibu_masak", "ibu_right"], Vector2(992, 486), 2.6)
-	_idler(["mhs1_left"], Vector2(747, 597), 3.0)
-	_idler(["mhs2_right", "mhs2_ketik"], Vector2(640, 603), 0.7)
+	_idler(["mhs1_left"], Vector2(739, 600), 3.0)
+	_idler(["mhs2_right", "mhs2_ketik"], Vector2(646, 610), 0.7)
 	for i in 3:
 		var who: String = ["kakek", "kurir", "karyawati"][i]
 		var sprite := sprite_at(who + "_l0", PATH_A)

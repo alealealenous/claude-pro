@@ -393,7 +393,7 @@ func _say(who: String, expression: String, text: String) -> void:
 	# kamera condong ke yang sedang bicara
 	if who != "" and actors.has(who) and not (moving_camera and moving_camera.is_running()):
 		moving_camera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		moving_camera.tween_property(self, "camera", Vector2(878, 602).lerp(actors[who].pos + Vector2(0, -30), 0.4), 0.7)
+		moving_camera.tween_property(self, "camera", Vector2(878, 622).lerp(actors[who].pos + Vector2(0, -20), 0.3), 0.7)
 	box.show()
 	who_label.text = NAMES.get(who, "")
 	face.visible = who != ""
@@ -461,9 +461,9 @@ func _play() -> void:
 
 
 func _seat_crew() -> void:
-	_show_actor("ode", 802, 652, "sit_right")
-	_show_actor("sam", 918, 606, "sit_front")
-	_show_actor("thea", 960, 660, "sit_left")
+	_show_actor("ode", 829, 685, "sit_right")
+	_show_actor("sam", 912, 614, "sit_front")
+	_show_actor("thea", 924, 677, "sit_left")
 
 
 func _resume() -> void:
@@ -488,7 +488,7 @@ func _talk() -> void:
 	for line in Story.TALK[who]:
 		steps.append(["say", line[0], line[1], line[2]])
 	if talked.size() == 3:
-		steps.append_array([["song", "misteri"], ["sfx", "tegang"]])
+		steps.append(["song", "misteri"])
 		steps.append_array(Story.ENDING)
 		steps.append(["done"])
 	else:
@@ -496,7 +496,7 @@ func _talk() -> void:
 	index = 0
 	_once(effect, "lembut")
 	var middle: Vector2 = (actors.leo.pos + actors[who].pos) / 2
-	_shot(1.8, middle + Vector2(0, -20), 0.9, -2.0 if who == "ode" else 2.0)
+	_shot(1.45, middle + Vector2(0, -5), 1.2, 0.0)
 	_next()
 
 

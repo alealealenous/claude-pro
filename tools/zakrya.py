@@ -2,7 +2,7 @@
 Jalankan: python3 tools/zakrya.py  ->  tools/lost/a/zk/*.png"""
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 
 ROOT = Path(__file__).parent
@@ -41,6 +41,33 @@ def key(path, kind):
         rgb[ring] = (18, 10, 16)
         solid = solid | ring
     return Image.fromarray(np.dstack([rgb, solid * 255]).astype(np.uint8), "RGBA")
+
+
+def unstool(sheet):
+    """Buang bangku bawaan gambar duduk: bidang berwarna kayu di bagian bawah beserta garis luarnya."""
+    a = np.array(sheet)
+    rgb, solid = a[..., :3].astype(int), a[..., 3] > 0
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    ys = np.where(solid.any(axis=1))[0]
+    low = np.zeros_like(solid)
+    low[int(ys[0] + (ys[-1] - ys[0]) * 0.66):] = True
+    wood = solid & low & (r >= 70) & (r <= 215) & (r - g >= 28) & (g - b >= 12) & (b < 115) & (g * 100 < r * 73)
+    label, n = ndimage.label(ndimage.binary_opening(wood, iterations=1))
+    sizes = ndimage.sum(np.ones_like(label), label, range(1, n + 1))
+    wood = np.isin(label, [i + 1 for i, s in enumerate(sizes) if s > 400])
+    dark = solid & (rgb.max(axis=2) < 46)
+    body = solid & ~dark & ~ndimage.binary_dilation(wood, iterations=2)
+    gone = (dark & low & ~ndimage.binary_dilation(body, iterations=13)) | wood
+    # pinggiran bangku yang tipis: warna kayu/antara di sekitar bidang yang sudah dibuang
+    fringe = solid & low & ndimage.binary_dilation(wood, iterations=14) & (r - g >= 14) & (g - b >= 4) & (g * 100 < r * 78) & (r < 200)
+    a[..., 3][gone | fringe] = 0
+    left = a[..., 3] > 0
+    a[..., 3][low & left & ~ndimage.binary_opening(left, iterations=4)] = 0
+    rest = a[..., 3] > 0  # serpihan sisa garis
+    label, n = ndimage.label(rest)
+    sizes = ndimage.sum(np.ones_like(label), label, range(1, n + 1))
+    a[..., 3][np.isin(label, [i + 1 for i, s in enumerate(sizes) if s < 1500])] = 0
+    return Image.fromarray(a, "RGBA")
 
 
 def figures(sheet, box, count):
@@ -90,7 +117,21 @@ mirror = lambda im: im.transpose(Image.FLIP_LEFT_RIGHT)
 full = lambda im: (0, 0, im.width, im.height)
 HERO = 102
 
-Image.open(ZK / "latar.webp").convert("RGB").save(OUT / "latar.png")
+latar = Image.open(ZK / "latar.webp").convert("RGBA")
+# meja tengah cuma punya dua bangku: salin satu bangku ke sisi belakang meja
+shape = Image.new("L", latar.size, 0)
+ImageDraw.Draw(shape).polygon([(807, 652), (825, 647), (852, 659), (852, 668), (843, 671), (843, 697), (830, 697), (829, 674),
+                               (820, 670), (820, 689), (807, 688), (807, 664), (805, 660)], fill=255)
+bench = Image.new("RGBA", latar.size)
+bench.paste(latar, (0, 0), shape)
+table = Image.new("L", latar.size, 0)
+ImageDraw.Draw(table).polygon([(817, 612), (860, 594), (864, 591), (880, 589), (935, 611), (935, 621), (875, 643), (817, 622)], fill=255)
+for dx, dy in ((17, -70), (83, -70)):
+    moved = Image.new("RGBA", latar.size)
+    moved.paste(bench, (dx, dy), bench)
+    moved.paste((0, 0, 0, 0), (0, 0), table)  # bangku ada di belakang meja
+    latar.alpha_composite(moved)
+latar.convert("RGB").save(OUT / "latar.png")
 
 # hero duduk
 for who, file, kind in (("leo", "duduk_leo.jpg", "black"), ("ode", "duduk_ode.webp", "alpha"),
@@ -114,7 +155,7 @@ for who, file, kind in (("leo", "duduk_leo.jpg", "black"), ("ode", "duduk_ode.we
         tmp.unlink()
     else:
         sheet = key(ZK / file, kind)
-    poses = figures(sheet, full(sheet), 4)
+    poses = figures(unstool(sheet), full(sheet), 4)
     save(poses, [f"{who}_sit_{n}" for n in ("front", "back", "left", "right")], HERO)
 
 # hero berdiri dan jalan
@@ -146,7 +187,8 @@ save(figures(sheet, full(sheet), 5), [f"ibu_{n}" for n in ("front", "left", "rig
 
 sheet = key(ZK / "mahasiswa.webp", "green")
 for who, top, bottom in (("mhs1", 0, 0.5), ("mhs2", 0.5, 1.0)):
-    row = figures(sheet, (0, int(sheet.height * top), sheet.width, int(sheet.height * bottom)), 3)
+    one = unstool(sheet.crop((0, int(sheet.height * top), sheet.width, int(sheet.height * bottom))))
+    row = figures(one, full(one), 3)
     save(row, [f"{who}_{n}" for n in ("left", "right", "ketik")], 100)
 
 sheet = key(ZK / "kendaraan.webp", "green")
