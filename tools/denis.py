@@ -69,17 +69,18 @@ def cell(img, dy=0):
     out.paste(img, ((FW - img.width) // 2, FH - 1 - img.height + dy), img)
     return out
 
-def step(img, i, lift):
-    """Depan dan belakang: kaki diangkat bergantian."""
+def step(img, i, high):
+    """Depan dan belakang: lompat kecil, satu kaki ditekuk lebih tinggi."""
     base, hip, mid = cell(img), FH - 10, FW // 2
-    left = [0, 2, lift, 2, 0, 0, 0, 0][i]
-    right = [0, 0, 0, 0, 0, 2, lift, 2][i]
+    left = [0, high, high, 1, 0, 2, 2, 0][i]
+    right = [0, 2, 2, 0, 0, high, high, 1][i]
+    bob = [0, -3, -3, 0, 0, -3, -3, 0][i]
     out = Image.new("RGBA", (FW, FH), CLEAR)
     for x0, x1, up in ((0, mid, left), (mid, FW, right)):
         leg = base.crop((x0, hip - 3, x1, FH))
         out.paste(leg, (x0, hip - 3 - up), leg)
     body = base.crop((0, 0, FW, hip))
-    out.paste(body, (0, -1 if i % 4 in (1, 2) else 0), body)
+    out.paste(body, (0, bob), body)
     return out
 
 # ---- samping (menghadap kiri): kaki dan tangan digambar per frame ----
@@ -93,7 +94,7 @@ SKIN, SKIN_FAR = (246, 166, 104, 255), (184, 116, 76, 255)
 SHIRT, STRIPE = (244, 232, 220, 255), (164, 36, 52, 255)
 OX, OY = (FW - side.width) // 2, FH - 1 - side.height
 HIP, SHOULDER = (9.5, 29), (9.5, 21)
-STRIDE = 1.35  # langkah Denis dilebarkan karena badannya kecil
+STRIDE = 1.1  # langkah Denis dilebarkan karena badannya kecil
 SANDAL = side.crop((3, 37, 13, 41)).resize((7, 3), Image.NEAREST)
 
 def outlined(layer):
@@ -118,7 +119,8 @@ def leg(foot_x, lift, far, bob):
     d = ImageDraw.Draw(layer)
     hip = (HIP[0], HIP[1] + bob)
     ankle = (HIP[0] + foot_x * STRIDE, 38 - lift)
-    knee = ((hip[0] + ankle[0]) / 2 - 1 - lift * 0.6, (hip[1] + ankle[1]) / 2)
+    bend_front = 0.5 if foot_x < -1 else 1 + lift * 0.5
+    knee = ((hip[0] + ankle[0]) / 2 - bend_front, (hip[1] + ankle[1]) / 2 + (1 if foot_x > 1 else 0))
     thick(d, knee, ankle, SKIN_FAR if far else SKIN, 3)
     thick(d, hip, knee, SHORTS_FAR if far else SHORTS, 4)
     layer = outlined(layer)
@@ -153,9 +155,10 @@ def make_torso():
     return out
 
 TORSO = make_torso()
+# pola dari rekaman referensi: injak, lompat kecil (dua kaki di udara), tahan, mendarat rapat; lalu ganti kaki
 CYCLE = {
-    "walk": {"x": [-6, -3, 0, 3, 5, 5, 1, -4], "lift": [0, 0, 0, 0, 1, 3, 4, 2], "bob": [0, 0, -1, -1, 0, 0, -1, -1], "lean": 0},
-    "run": {"x": [-7, -6, 0, 1, 6, 5, 0, -2], "lift": [0, 0, 0, 0, 2, 3, 3, 2], "bob": [1, 1, -1, -1, 1, 1, -1, -1], "lean": 1},
+    "walk": {"x": [-5, -8, -7, -2, 5, 8, 7, 2], "lift": [0, 4, 4, 0, 1, 5, 5, 1], "bob": [0, -3, -3, 0, 0, -3, -3, 0], "lean": 0},
+    "run": {"x": [-6, -9, -8, -2, 6, 9, 8, 2], "lift": [0, 5, 5, 0, 1, 6, 6, 1], "bob": [1, -4, -4, 0, 1, -4, -4, 0], "lean": 1},
 }
 
 def left_side(mode, i):

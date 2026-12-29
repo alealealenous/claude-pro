@@ -101,7 +101,8 @@ def leg(foot_x, lift, far, bob):
     d = ImageDraw.Draw(layer)
     hip = (HIP_X, HIP_Y + bob)
     ankle = (HIP_X + foot_x, 39 - lift)
-    knee = ((hip[0] + ankle[0]) / 2 - 1 - lift * 0.6, (hip[1] + ankle[1]) / 2)  # lutut menekuk ke depan
+    bend_front = 0.5 if foot_x < -1 else 1 + lift * 0.5
+    knee = ((hip[0] + ankle[0]) / 2 - bend_front, (hip[1] + ankle[1]) / 2 + (1 if foot_x > 1 else 0))
     thick(d, [hip, knee, ankle], PANTS_FAR if far else PANTS, 4)
     layer = outlined(layer)
     shoe = SHOE_IMG.copy()
@@ -135,11 +136,10 @@ def torso():
 
 TORSO = torso()
 
-# per frame: posisi kaki depan (x negatif = melangkah maju) dan tinggi angkatnya
+# pola dari rekaman referensi: injak, lompat kecil (dua kaki di udara), tahan, mendarat rapat; lalu ganti kaki
 CYCLE = {
-    "walk": {"x": [-6, -3, 0, 3, 5, 5, 1, -4], "lift": [0, 0, 0, 0, 1, 3, 4, 2], "bob": [0, 0, -1, -1, 0, 0, -1, -1], "lean": 0},
-    # lari ala Stardew: langkah lebar, rapat, langkah lebar, rapat (kaki berayun, bukan berputar)
-    "run": {"x": [-7, -6, 0, 1, 6, 5, 0, -2], "lift": [0, 0, 0, 0, 2, 3, 3, 2], "bob": [1, 1, -1, -1, 1, 1, -1, -1], "lean": 1},
+    "walk": {"x": [-5, -8, -7, -2, 5, 8, 7, 2], "lift": [0, 4, 4, 0, 1, 5, 5, 1], "bob": [0, -3, -3, 0, 0, -3, -3, 0], "lean": 0},
+    "run": {"x": [-6, -9, -8, -2, 6, 9, 8, 2], "lift": [0, 5, 5, 0, 1, 6, 6, 1], "bob": [1, -4, -4, 0, 1, -4, -4, 0], "lean": 1},
 }
 
 def left_side(mode, i):
@@ -160,12 +160,11 @@ def left_side(mode, i):
 def down_up(img, mode, i):
     if mode == "idle":
         return frame([(img, 0, 0)])
-    lift = 3 if mode == "walk" else 5
-    left = [0, 2, lift, 2, 0, 0, 0, 0][i]
-    right = [0, 0, 0, 0, 0, 2, lift, 2][i]
-    arm = [0, 1, 2, 1, 0, -1, -2, -1][i] * (1 if mode == "walk" else 2)
-    bob = [0, -1, -1, 0, 0, -1, -1, 0][i] * (1 if mode == "walk" else 2)
-    return facing(img, left, right, arm, bob)
+    high = 5 if mode == "walk" else 6
+    left = [0, high, high, 1, 0, 2, 2, 0][i]
+    right = [0, 2, 2, 0, 0, high, high, 1][i]
+    arm = [0, 2, 2, 0, 0, -2, -2, 0][i] * (1 if mode == "walk" else 2)
+    return facing(img, left, right, arm, CYCLE[mode]["bob"][i])
 
 def bend(img, depth):
     """Gerakan ambil barang: badan turun, kaki tetap."""
