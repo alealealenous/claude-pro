@@ -20,6 +20,7 @@ var cars: Array = []
 var idlers: Array = []
 var clock := 0.0
 var frozen := false  # figuran yang duduk/jaga diam selama dialog
+var halt := false    # pejalan berhenti saat salah satunya diajak bicara
 var spawn := 2.5
 var queue := ["motor_naik", "mobil_turun", "motor_turun"]
 
@@ -83,6 +84,8 @@ func _process(delta: float) -> void:
 			set_art(idler.node, frames[int(clock / idler.pace) % frames.size()])
 	var length := PATH_A.distance_to(PATH_B)
 	for walker: Dictionary in walkers:
+		if halt:
+			break
 		walker.at = fposmod(walker.at + WALK_SPEED / length * delta, 1.0)
 		var node: Sprite2D = walker.node
 		set_art(node, "%s_r%d" % [walker.who, int(clock * WALK_SPEED / 9.0) % 4])

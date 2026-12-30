@@ -53,9 +53,28 @@ snare = lambda: drum(190, 0.16, 28, 0.2, 0.1) + filt(rng.standard_normal(int(RAT
 
 write("react_ketawa", beat(1.3, (0.0, tom(180), 1), (0.17, tom(120), 1), (0.42, cymbal(0.8, 5), 0.6), (0.42, drum(80, 0.5, 9), 1)), 0.7)
 write("react_lucu", beat(0.8, (0.0, drum(330, 0.2, 22), 1), (0.13, drum(330, 0.2, 22), 0.8), (0.3, drum(440, 0.3, 16, -0.3), 1)), 0.65)
-roll = [(i * 0.075, drum(95, 0.25, 16), 0.15 + 0.6 * (i / 16) ** 2) for i in range(17)]
-write("react_tegang", beat(3.0, *roll, (1.33, taiko, 1.2), (1.33, cymbal(1.5, 3), 0.25)), 0.85)
-write("react_kaget", beat(1.6, (0.0, taiko, 1), (0.0, cymbal(1.2, 4), 0.45)), 0.85)
+def brass(notes, length, decay):
+    """akor terompet/gesek yang tajam: "jreng" """
+    s = t(length)
+    wave_sum = sum(signal.sawtooth(2 * np.pi * f * d * s) for f in notes for d in (0.996, 1.0, 1.005))
+    env = np.minimum(1, s / 0.012) * np.exp(-decay * s)
+    return filt(wave_sum / len(notes) / 2, "lowpass", 3800) * env
+
+
+def sizzle(length, attack, decay):
+    """simbal "tesss" panjang"""
+    s = t(length)
+    noise = filt(rng.standard_normal(len(s)), "highpass", 4200)
+    return noise * np.minimum(1, s / attack) * np.exp(-decay * s)
+
+
+drone = lambda length: (lambda s: (np.sin(2 * np.pi * 73.4 * s) + 0.7 * np.sin(2 * np.pi * 77.8 * s) + 0.3 * filt(signal.sawtooth(2 * np.pi * 146.8 * s), "lowpass", 600))
+                        * np.minimum(1, s / 0.5) * np.minimum(1, (length - s) / 0.8))(t(length))
+# seram: "tess... tesssss" dengan dengung rendah
+write("react_tegang", beat(3.8, (0.0, sizzle(0.6, 0.005, 7), 0.8), (0.0, taiko, 0.8), (0.55, sizzle(3.2, 0.02, 1.1), 0.9), (0.3, drone(3.5), 0.35)), 0.85)
+# kaget: "jreng... JRENGGG"
+low, high = (146.8, 174.6, 207.7, 293.7), (155.6, 185.0, 220.0, 311.1, 622.3)
+write("react_kaget", beat(2.4, (0.0, brass(low, 0.3, 7), 1.0), (0.0, taiko, 0.7), (0.34, brass(high, 2.0, 1.4), 1.2), (0.34, taiko, 1.0), (0.34, cymbal(1.6, 2.6), 0.4)), 0.9)
 write("react_kesel", beat(0.9, (0.0, tom(105), 1), (0.16, tom(90), 1.2)), 0.75)
 s = t(0.5)
 talking = np.sin(2 * np.pi * np.cumsum(140 + 190 * s / 0.5) / RATE) * np.exp(-5 * s)
@@ -63,7 +82,7 @@ write("react_heran", beat(0.8, (0.0, drum(150, 0.2, 20), 0.8), (0.15, talking, 1
 brush = filt(rng.standard_normal(int(RATE * 0.7)), "bandpass", [2000, 6000]) * np.sin(np.pi * t(0.7) / 0.7) ** 2
 write("react_hela", beat(0.8, (0.0, brush, 1)), 0.35)
 write("react_semangat", beat(1.2, *[(i * 0.06, snare(), 0.3 + i * 0.09) for i in range(7)], (0.46, cymbal(0.7, 5), 0.8), (0.46, drum(75, 0.5, 8), 1.2)), 0.7)
-write("react_misteri", beat(2.4, (0.0, taiko, 1), (0.34, taiko, 0.5), (1.3, taiko, 0.7)), 0.6)
+write("react_misteri", beat(3.0, (0.0, sizzle(2.8, 0.9, 1.0), 0.45), (0.0, drone(2.9), 0.5), (0.0, taiko, 0.5), (1.3, taiko, 0.35)), 0.65)
 
 # ketik: "tek" tombol + "tut" bernada, tiap tokoh beda tinggi
 for who, f in (("leo", 392), ("ode", 494), ("sam", 294), ("thea", 659)):

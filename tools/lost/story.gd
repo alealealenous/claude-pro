@@ -68,7 +68,7 @@ const STEPS := [
 	["react", "hela"],
 	["say", "sam", "capek", "Rumor nggak jelas lagi."],
 	["shot", 1.25, 840, 640, 2.0, 0.0],
-	["react", "misteri"],
+	["react", "tegang"],
 	["say", "thea", "mikir", "Katanya istana itu milik keluarga presiden. Ada yang bilang di dalamnya tersimpan banyak harta."],
 	
 	["react", "semangat"],
@@ -189,4 +189,44 @@ const TALK := {
 const ENDING := [
 	["say", "leo", "serius", "Oke. Kita cari tahu. Bareng-bareng."],
 	["card", "Bersambung", "Scene berikutnya menyusul"],
+]
+
+# ---------------- MISI: rumor Istana Abran (DRAF, silakan dikoreksi) ----------------
+# Tiap saksi: "buka" (kalimat pembuka), "pilihan" (dua jawaban Leo dan balasannya), "petunjuk".
+const QUEST := {
+	"ibu": {
+		"buka": [["ibu", "", "Eh, Mas. Tadi kedengeran, pada ngomongin Abran ya?"]],
+		"pilihan": [
+			["Ibu tahu sesuatu?", [["leo", "mikir", "Ibu tahu sesuatu soal itu?"], ["ibu", "", "Minggu lalu ada rombongan pakai mobil hitam mampir. Mereka nanya jalan ke Hutan Abran."]]],
+			["Ah, cuma rumor", [["leo", "senyum", "Ah, paling cuma rumor, Bu."], ["ibu", "", "Rumor kok sampai ada mobil hitam mampir ke sini, nanya jalan ke Hutan Abran?"]]],
+		],
+		"petunjuk": "Rombongan bermobil hitam menanyakan jalan ke Hutan Abran.",
+	},
+	"mhs": {
+		"buka": [["mhs", "", "Sebentar ya, lagi ngerjain tugas peta... Kenapa, Kak?"]],
+		"pilihan": [
+			["Peta Hutan Abran?", [["leo", "mikir", "Di peta lo ada Hutan Abran?"], ["mhs", "", "Ada. Anehnya, peta lama nunjukin bangunan di tengah hutan. Di peta baru, tandanya hilang."]]],
+			["Pernah dengar istana?", [["leo", "senyum", "Pernah dengar soal istana di Abran?"], ["mhs", "", "Istana sih nggak tahu. Tapi di peta lama ada bangunan di tengah hutan, yang di peta baru dihapus."]]],
+		],
+		"petunjuk": "Bangunan di tengah Abran ada di peta lama, tapi dihapus di peta baru.",
+	},
+	"kakek": {
+		"buka": [["kakek", "", "Anak muda, gerimis begini kok malah keluyuran?"]],
+		"pilihan": [
+			["Tanya soal Abran", [["leo", "serius", "Kek, pernah dengar soal Hutan Abran?"], ["kakek", "", "Dulu banyak truk masuk ke sana malam-malam. Masuk penuh, keluar kosong."]]],
+			["Temani Kakek", [["leo", "senyum", "Lagi nyari cerita, Kek. Mau Leo temenin?"], ["kakek", "", "Hehe, sopan. Nih cerita: dulu banyak truk masuk Hutan Abran malam-malam. Masuk penuh, keluar kosong."]]],
+		],
+		"petunjuk": "Dulu truk-truk masuk ke Abran malam hari: masuk penuh, keluar kosong.",
+	},
+}
+
+const RUNDING := [
+	["say", "thea", "semangat", "Jadi? Dapet apa aja?"],
+	["say", "leo", "serius", "Ada yang nyari jalan ke sana, bangunannya dihapus dari peta, dan dulu banyak truk keluar masuk."],
+	["say", "sam", "analisa", "Tiga cerita dari tiga orang berbeda. Itu udah bukan sekadar rumor."],
+	["say", "ode", "semangat", "Nah kan! Terus, gimana, Bos?"],
+]
+const PUTUSAN := [
+	["Kita berangkat", [["leo", "senyum", "Kita berangkat. Tapi siapin dulu yang bener."], ["ode", "ketawa", "Siap! Gue urus bagian cemilan."]]],
+	["Selidiki dulu", [["leo", "mikir", "Selidiki dulu. Gue nggak mau kita asal masuk."], ["sam", "senyum", "Akhirnya ada yang waras."]]],
 ]

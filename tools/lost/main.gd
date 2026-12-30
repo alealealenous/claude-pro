@@ -4,16 +4,21 @@ extends Node2D
 const Story := preload("res://story.gd")
 const Scene := preload("res://scene.gd")
 const NAMES := {"leo": "Leo", "ode": "Ode", "sam": "Sam", "thea": "Thea"}
-const PLAY_ZOOM := 1.2
+# warga: [nama, sprite untuk potret, bunyi ketik]
+const FOLK := {"ibu": ["Ibu Warung", "ibu_front", "thea"], "mhs": ["Mahasiswa", "mhs2_right", "ode"], "kakek": ["Kakek", "kakek_r0", "sam"]}
+const PLAY_ZOOM := 0.9
 const SAFE := Vector2(940, 580)  # pusat kafe; kamera selalu bisa kembali ke sini
-# bagian gambar yang boleh disorot (tanpa ruang kosong di luar diorama)
-const VIEW := [Vector2(150, 250), Vector2(420, 105), Vector2(730, 10), Vector2(880, 60), Vector2(1150, 105), Vector2(1320, 170),
-	Vector2(1590, 500), Vector2(1590, 625), Vector2(1130, 895), Vector2(890, 920), Vector2(720, 865), Vector2(225, 725), Vector2(120, 690), Vector2(120, 500)]
+# seluruh gambar boleh disorot: kotanya diorama di atas latar gelap
+const VIEW := [Vector2(0, 0), Vector2(1672, 0), Vector2(1672, 941), Vector2(0, 941)]
+const CUTSCENE := 0.75  # pengali zoom adegan: makin kecil makin jauh
+# titik ajak bicara para saksi: [tempat Leo mendekat, jarak, tinggi tanda seru]
+const WITNESS := {"ibu": [Vector2(960, 605), 110.0, Vector2(992, 386)], "mhs": [Vector2(692, 615), 100.0, Vector2(692, 500)]}
 # lantai yang bisa diinjak Leo, dan meja/tiang yang menghalangi
 const FLOOR := [Vector2(440, 640), Vector2(560, 560), Vector2(620, 535), Vector2(790, 540), Vector2(1000, 600), Vector2(1100, 615),
 	Vector2(1230, 565), Vector2(1440, 540), Vector2(1470, 565), Vector2(830, 815), Vector2(700, 750), Vector2(560, 690)]
 const BLOCKS := [Vector3(692, 575, 62), Vector3(876, 650, 82), Vector3(1158, 578, 66), Vector3(767, 778, 22), Vector3(575, 650, 30),
-	Vector3(618, 702, 34), Vector3(668, 725, 44)]
+	Vector3(618, 702, 34), Vector3(668, 725, 44),
+	Vector3(692, 606, 52), Vector3(748, 604, 30), Vector3(642, 614, 30)]
 
 var world: Node2D
 var town: Node2D
@@ -74,7 +79,18 @@ var backdrop: TextureRect
 var music_by: Label
 var by_line: HBoxContainer
 var warm: Array[Resource] = []
-var mode := "load"     # gate, title, story, play
+var mode := "load"     # load, gate, title, story, play
+var clues := {}         # saksi -> petunjuk
+var touch := false
+var pad: Node2D
+var notes: Panel
+var notes_label: Label
+var notes_button: Button
+var choices: Array[Button] = []
+var options: Array = []
+var picked := 0
+var guard := 0.0        # ketukan diabaikan sesaat setelah obrolan dibuka
+var marks := {}
 var talked := {}
 var held := false
 var press := Vector2.ZERO
@@ -126,7 +142,7 @@ func _ready() -> void:
 	shout = _player(-7.0, false)
 	granny = _player(-2.0, false)
 	honk = _player(-10.0, false)
-	reaction = _player(-7.0, false)
+	reaction = _player(-5.0, false)
 	shout.finished.connect(func() -> void:  # "Dopi COD" selalu dua kali
 		if shout_again:
 			shout_again = false
@@ -136,6 +152,7 @@ func _ready() -> void:
 	effect = _player(-4.0, false)
 	blip = _player(-10.0, false)
 	_build_ui()
+	_build_quest()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	_apply_camera()
@@ -303,9 +320,17 @@ func _layout() -> void:
 	rain.position = Vector2(mid + 20, -20)
 	rain.emission_rect_extents = Vector2(mid + 40, 4)
 	box.position = Vector2(mid - 310, h - 100)
-	objective.position = Vector2(mid - 300, 8)
-	talk_button.position = Vector2(w - 130, h - 64)
-	zoom_button.position = Vector2(14, h - 54)
+	objective.position = Vector2(mid - 300, 10)
+	talk_button.position = Vector2(mid - 90, h - 44)
+	talk_button.size = Vector2(180, 36)
+	zoom_button.position = Vector2(14, 8)
+	zoom_button.size = Vector2(96, 30)
+	if notes:
+		notes.position = Vector2(mid - 220, h / 2.0 - 95)
+		for i in choices.size():
+			choices[i].position = Vector2(mid - 130, h - 72 + i * 36)
+		pad.get_node("arrows").position = Vector2(14, h - 140)
+		pad.get_node("ab").position = Vector2(w - 122, h - 140)
 	skip_button.position = Vector2(w - 100, 10)
 	fader.size = screen_size
 	card_title.position = Vector2(mid - 300, h / 2.0 - 50)
@@ -326,6 +351,10 @@ func _clear_overlay() -> void:
 	objective.hide()
 	talk_button.hide()
 	zoom_button.hide()
+	if notes_button:
+		notes_button.hide()
+		notes.hide()
+		pad.hide()
 
 
 func _build_cover() -> void:
@@ -574,7 +603,7 @@ func _shot(to_zoom: float, at: Vector2, seconds: float, to_roll: float) -> void:
 
 
 func _zoom() -> void:
-	play_zoom = 1.6 if is_equal_approx(play_zoom, PLAY_ZOOM) else (0.95 if play_zoom > PLAY_ZOOM else PLAY_ZOOM)
+	play_zoom = 1.25 if is_equal_approx(play_zoom, PLAY_ZOOM) else (0.7 if play_zoom > PLAY_ZOOM else PLAY_ZOOM)
 	_once(effect, "tanya")
 	_shot(play_zoom, actors.leo.pos + Vector2(0, -50), 0.5, 0.0)
 
@@ -605,7 +634,7 @@ func _next() -> void:
 			"shake":
 				shake = 4.0
 			"shot":
-				_shot(step[1], Vector2(step[2], step[3]), step[4], step[5])
+				_shot(step[1] * CUTSCENE, Vector2(step[2], step[3]), step[4], step[5])
 			"wait":
 				await _reveal()
 				busy = true
@@ -625,6 +654,14 @@ func _next() -> void:
 			"narr":
 				await _reveal()
 				_say("", "", step[1])
+				return
+			"choice":
+				_ask(step[1])
+				return
+			"clue":
+				clues[step[1]] = step[2]
+				_once(effect, "tanya")
+				_say("", "", "Petunjuk didapat (%d/3): %s" % [clues.size(), step[2]])
 				return
 			"resume":
 				_resume()
@@ -665,11 +702,17 @@ func _say(who: String, expression: String, text: String) -> void:
 	# kamera condong ke yang sedang bicara
 	if who != "" and actors.has(who) and not (moving_camera and moving_camera.is_running()):
 		moving_camera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		moving_camera.tween_property(self, "camera", Vector2(lerpf(840.0, actors[who].pos.x, 0.2), 640.0), 0.7)
+		moving_camera.tween_property(self, "camera", Vector2(lerpf(840.0, actors[who].pos.x, 0.2), 645.0), 0.7)
 	box.show()
-	who_label.text = NAMES.get(who, "")
+	who_label.text = FOLK[who][0] if who in FOLK else NAMES.get(who, "")
 	face.visible = who != ""
-	if who != "":
+	if who in FOLK:  # potret warga dipotong dari sprite-nya
+		var art: Texture2D = load("res://a/zk/%s.png" % FOLK[who][1])
+		var head := AtlasTexture.new()
+		head.atlas = art
+		head.region = Rect2(0, 0, art.get_width(), art.get_height() * 0.52)
+		face.texture = head
+	elif who != "":
 		var path := "res://a/face/%s/%s.png" % [who, expression]
 		if not ResourceLoader.exists(path):
 			path = "res://a/face/%s/senyum.png" % who
@@ -685,7 +728,7 @@ func _say(who: String, expression: String, text: String) -> void:
 
 
 func _advance() -> void:
-	if busy or mode == "load":
+	if busy or mode == "load" or life < guard or not options.is_empty() or notes.visible:
 		return
 	if mode == "gate":
 		_title()
@@ -743,43 +786,220 @@ func _resume() -> void:
 	mode = "play"
 	waiting = false
 	speaker = ""
+	town.halt = false
 	_shot(play_zoom, actors.leo.pos + Vector2(0, -50), 0.7, 0.0)
 	zoom_button.show()
-	objective.text = "Ajak ngobrol crew (%d/3). Tahan layar buat jalan." % talked.size()
+	notes_button.text = "Catatan %d/3" % clues.size()
+	notes_button.show()
+	pad.visible = touch
+	objective.text = "Cari petunjuk soal Istana Abran (%d/3)" % clues.size() if clues.size() < 3 else "Lengkap! Balik ke meja, rundingin bareng."
+	if not touch:
+		objective.text += "  ·  panah: jalan, A: ajak bicara, S: catatan"
 	objective.show()
 
 
 func _talk() -> void:
-	if near == "" or mode != "play":
+	if near == "" or mode != "play" or notes.visible:
 		return
 	var who := near
 	mode = "story"
 	held = false
-	actors.leo.pose = ("r" if actors[who].pos.x > actors.leo.pos.x else "l") + "2"
-	talked[who] = true
-	steps = []
-	for line in Story.TALK[who]:
-		if MOOD.has(line[1]):
-			steps.append(["react", MOOD[line[1]]])
-		steps.append(["say", line[0], line[1], line[2]])
-	if talked.size() == 3:
-		steps.append_array(Story.ENDING)
-		steps.append(["done"])
+	guard = life + 0.35
+	_clear_overlay()
+	var at: Vector2
+	var steps_now: Array = []
+	if who in FOLK:
+		town.halt = true
+		at = _folk_position(who)
+		var witness: Dictionary = Story.QUEST[who]
+		if clues.has(who):
+			steps_now.append(["say", who, "", "Udah, cuma itu yang gue tahu." if who == "mhs" else "Cuma itu yang bisa diceritain, Nak."])
+		else:
+			for line in witness.buka:
+				steps_now.append(["say", line[0], line[1], line[2]])
+			var both: Array = []
+			for option in witness.pilihan:
+				both.append([option[0], _lines(option[1]) + [["clue", who, witness.petunjuk], ["resume"]]])
+			steps_now.append(["choice", both])
 	else:
-		steps.append(["resume"])
+		at = actors[who].pos
+		talked[who] = true
+		if clues.size() >= 3:
+			steps_now = _lines(Story.RUNDING.map(func(line: Array) -> Array: return line.slice(1)))
+			var last: Array = []
+			for option in Story.PUTUSAN:
+				last.append([option[0], _lines(option[1]) + Story.ENDING + [["done"]]])
+			steps_now.append(["choice", last])
+		else:
+			steps_now = _lines(Story.TALK[who])
+	if steps_now.back()[0] != "choice":
+		steps_now.append(["resume"])
+	actors.leo.pose = "front" if at.x > actors.leo.pos.x else "front_l"
+	walking = false
+	steps = steps_now
 	index = 0
 	_once(effect, "lembut")
-	var middle: Vector2 = (actors.leo.pos + actors[who].pos) / 2
+	var middle: Vector2 = (actors.leo.pos + at) / 2
 	# keduanya harus utuh di atas kotak dialog
-	var top: float = minf(actors.leo.pos.y, actors[who].pos.y) - 110.0
-	var bottom: float = maxf(actors.leo.pos.y, actors[who].pos.y)
-	var fit := minf(1.3, 232.0 / (bottom - top))
-	_shot(fit, Vector2(middle.x, (top + bottom) / 2.0 + 48.0 / fit), 1.2, 0.0)
+	var top: float = minf(actors.leo.pos.y, at.y) - 110.0
+	var bottom: float = maxf(actors.leo.pos.y, at.y)
+	var fit := minf(1.05, 232.0 / (bottom - top))
+	_shot(fit, Vector2(middle.x, (top + bottom) / 2.0 + 48.0 / fit), 1.0, 0.0)
 	_next()
+
+
+## baris [siapa, ekspresi, kalimat] menjadi langkah, lengkap dengan bunyi reaksinya
+func _lines(lines: Array) -> Array:
+	var out: Array = []
+	for line: Array in lines:
+		if MOOD.has(line[1]):
+			out.append(["react", MOOD[line[1]]])
+		out.append(["say", line[0], line[1], line[2]])
+	return out
+
+
+func _folk_position(who: String) -> Vector2:
+	if who == "kakek":
+		return town.walkers[0].node.position
+	return WITNESS[who][0]
+
+
+## ---------------- pilihan, catatan, tanda seru, tombol layar ----------------
+
+func _build_quest() -> void:
+	touch = DisplayServer.is_touchscreen_available()
+	for i in 2:
+		var button := _button("", Vector2.ZERO, Vector2(260, 34), _choose.bind(i))
+		button.hide()
+		choices.append(button)
+	notes = Panel.new()
+	notes.size = Vector2(440, 190)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.09, 0.07, 0.13, 0.96)
+	style.border_color = Color("c9b184")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(5)
+	notes.add_theme_stylebox_override("panel", style)
+	notes.hide()
+	ui.add_child(notes)
+	var title := _label(notes, Vector2(16, 10), Vector2(408, 22), 16, Color("ffd27a"))
+	title.text = "Catatan Leo: Istana Abran"
+	notes_label = _label(notes, Vector2(16, 40), Vector2(408, 142), 12, Color("fff2dc"))
+	notes_button = _button("Catatan", Vector2(14, 44), Vector2(96, 30), _toggle_notes)
+	notes_button.hide()
+	for who in ["ibu", "mhs", "kakek"]:
+		var mark := Label.new()
+		mark.text = "!"
+		mark.add_theme_font_size_override("font_size", 30)
+		mark.add_theme_color_override("font_color", Color("ffd23f"))
+		mark.add_theme_color_override("font_outline_color", Color("1c1018"))
+		mark.add_theme_constant_override("outline_size", 9)
+		mark.z_index = 4000
+		mark.hide()
+		world.add_child(mark)
+		marks[who] = mark
+	_build_pad()
+	_layout()
+
+
+## tombol di layar HP: panah di kiri, A dan B di kanan
+func _build_pad() -> void:
+	pad = Node2D.new()
+	ui.add_child(pad)
+	pad.hide()
+	for spec in [["ui_left", "", Vector2(0, 42)], ["ui_right", "", Vector2(84, 42)], ["ui_up", "", Vector2(42, 0)],
+			["ui_down", "", Vector2(42, 84)], ["a", "A", Vector2(52, 30)], ["b", "B", Vector2(0, 74)]]:
+		var round: bool = spec[0] in ["a", "b"]
+		var side := 54 if round else 42
+		var image := Image.create(side, side, false, Image.FORMAT_RGBA8)
+		for x in side:
+			for y in side:
+				var from := Vector2(x - side / 2.0 + 0.5, y - side / 2.0 + 0.5)
+				var d := from.length() if round else maxf(absf(from.x), absf(from.y))
+				if d < side / 2.0:
+					image.set_pixel(x, y, Color(0.79, 0.69, 0.52, 0.8) if d > side / 2.0 - 3 else Color(0.09, 0.07, 0.13, 0.55))
+		var button := TouchScreenButton.new()
+		button.texture_normal = ImageTexture.create_from_image(image)
+		button.modulate = Color(1, 1, 1, 0.85)
+		button.passby_press = not round
+		if round:
+			button.pressed.connect(_talk if spec[0] == "a" else _toggle_notes, CONNECT_DEFERRED)
+		else:
+			button.action = spec[0]
+		var letter := Label.new()
+		letter.text = spec[1]
+		letter.size = Vector2(side, side)
+		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		letter.add_theme_font_size_override("font_size", 22 if round else 15)
+		button.add_child(letter)
+		if not round:  # mata panah digambar sendiri
+			var arrow := Polygon2D.new()
+			arrow.polygon = PackedVector2Array([Vector2(0, -9), Vector2(9, 7), Vector2(-9, 7)])
+			arrow.color = Color("fff2dc")
+			arrow.position = Vector2(side, side) / 2.0
+			arrow.rotation = {"ui_up": 0.0, "ui_right": PI / 2, "ui_down": PI, "ui_left": -PI / 2}[spec[0]]
+			button.add_child(arrow)
+		var group := "ab" if round else "arrows"
+		if not pad.has_node(group):
+			var holder := Node2D.new()
+			holder.name = group
+			pad.add_child(holder)
+		button.position = spec[2]
+		pad.get_node(group).add_child(button)
+
+
+func _ask(list: Array) -> void:
+	options = list
+	picked = 0
+	guard = life + 0.35
+	box.show()
+	who_label.text = "Leo mau jawab apa?"
+	face.visible = false
+	text_label.text = ""
+	waiting = false
+	speaker = ""
+	for i in choices.size():
+		choices[i].text = list[i][0]
+		choices[i].show()
+	_highlight()
+
+
+func _highlight() -> void:
+	for i in choices.size():
+		choices[i].modulate = Color("ffe39a") if i == picked else Color(1, 1, 1, 0.75)
+
+
+func _choose(i: int) -> void:
+	if options.is_empty() or life < guard:
+		return
+	var chosen: Array = options[i][1]
+	options = []
+	for button in choices:
+		button.hide()
+	steps = chosen
+	index = 0
+	guard = life + 0.2
+	_next()
+
+
+func _toggle_notes() -> void:
+	if notes.visible:
+		notes.hide()
+		return
+	if mode != "play":
+		return
+	var lines := PackedStringArray()
+	for who in ["ibu", "mhs", "kakek"]:
+		lines.append("✓ " + clues[who] if clues.has(who) else "• ???  (%s)" % FOLK[who][0])
+	notes_label.text = "\n\n".join(lines) + "\n\nTutup: tombol B / S"
+	notes.show()
 
 
 func _title_again() -> void:
 	talked.clear()
+	clues.clear()
+	town.halt = false
 	for who: String in actors:
 		actors[who].node.queue_free()
 	actors.clear()
@@ -797,7 +1017,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var tap: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
 	var key: bool = event is InputEventKey and event.pressed and not event.echo
 	if mode == "play":
-		if tap:
+		if tap and not touch:
 			held = event.pressed
 			press = event.position
 		elif event is InputEventMouseMotion and held:
@@ -806,6 +1026,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom()
 		elif key and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_A]:
 			_talk()
+		elif key and event.keycode in [KEY_S, KEY_ESCAPE]:
+			_toggle_notes()
+		return
+	if not options.is_empty():
+		if key and event.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
+			picked = 1 - picked
+			_highlight()
+		elif key and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_A]:
+			_choose(picked)
 		return
 	if (tap and event.pressed) or (key and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_A]):
 		_advance()
@@ -841,16 +1070,25 @@ func _process(delta: float) -> void:
 		var shown := int(text_label.visible_ratio * text_label.text.length())
 		if shown >= letters + 2:
 			letters = shown
-			_once(blip, "blip_" + speaker)
+			_once(blip, "blip_" + (FOLK[speaker][2] if speaker in FOLK else speaker))
 	if mode not in ["load", "gate", "title"] and rain.emitting:  # bunyi jalanan sesekali
 		street_time -= delta
 		if street_time <= 0.0:
 			street_time = randf_range(6.0, 11.0)
 			if not effect.playing:
 				_once(effect, "piring")
-	if mode == "play" and not busy:
+	if mode == "play" and not busy and not notes.visible:
 		_walk(delta)
+	_marks()
 	_apply_camera()
+
+
+func _marks() -> void:
+	for who: String in marks:
+		var mark: Label = marks[who]
+		mark.visible = mode == "play" and not clues.has(who)
+		var at: Vector2 = town.walkers[0].node.position + Vector2(0, -92) if who == "kakek" else WITNESS[who][2]
+		mark.position = at + Vector2(-7, -34 + sin(life * 4.0) * 4.0)
 
 
 func _walk(delta: float) -> void:
@@ -879,15 +1117,23 @@ func _walk(delta: float) -> void:
 	if not (moving_camera and moving_camera.is_running()):
 		camera = camera.lerp(leo.pos + Vector2(0, -50), minf(1.0, delta * 4.0))
 	near = ""
-	var best := 150.0
+	var best := 1.0  # jarak dibagi jangkauan masing-masing
 	for who: String in ["ode", "sam", "thea"]:
-		var distance: float = leo.pos.distance_to(actors[who].pos)
-		if distance < best:
-			best = distance
+		var score: float = leo.pos.distance_to(actors[who].pos) / 120.0
+		if score < best:
+			best = score
+			near = who
+	for who: String in FOLK:
+		if who == "kakek" and town.walkers[0].node.modulate.a < 0.8:
+			continue
+		var score: float = leo.pos.distance_to(_folk_position(who)) / (100.0 if who == "kakek" else WITNESS[who][1])
+		if score < best:
+			best = score
 			near = who
 	talk_button.visible = near != ""
 	if near != "":
-		talk_button.text = "Ngobrol: %s" % NAMES[near]
+		var label: String = FOLK[near][0] if near in FOLK else NAMES[near]
+		talk_button.text = "A  Bicara: %s" % label
 
 
 func _walkable(point: Vector2) -> bool:
