@@ -162,8 +162,8 @@ func _build_ui() -> void:
 	ui.add_child(rain)
 
 	box = Panel.new()
-	box.position = Vector2(10, 262)
-	box.size = Vector2(620, 92)
+	box.position = Vector2(10, 260)
+	box.size = Vector2(620, 96)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.09, 0.07, 0.13, 0.9)
@@ -180,8 +180,9 @@ func _build_ui() -> void:
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(face)
 	who_label = _label(box, Vector2(162, 6), Vector2(300, 22), 16, Color("ffd27a"))
-	text_label = _label(box, Vector2(162, 28), Vector2(444, 62), 14, Color("fff2dc"))
-	hint = _label(box, Vector2(596, 68), Vector2(20, 20), 14, Color("c9b184"))
+	text_label = _label(box, Vector2(162, 27), Vector2(448, 66), 13, Color("fff2dc"))
+	text_label.add_theme_constant_override("line_spacing", -2)
+	hint = _label(box, Vector2(600, 74), Vector2(20, 20), 14, Color("c9b184"))
 	hint.text = "»"
 
 	objective = _label(ui, Vector2(20, 8), Vector2(600, 26), 14, Color.WHITE)
@@ -253,11 +254,7 @@ func _place_actors() -> void:
 		var actor: Dictionary = actors[who]
 		var node: Sprite2D = actor.node
 		town.set_art(node, "%s_%s" % [who, actor.pose])
-		# yang sedang bicara sedikit membal; yang lain bernapas pelan
-		var lift := -1.0 if fmod(life * 1.1 + actor.pos.x, 2.0) < 1.0 else 0.0
-		if who == speaker and box.visible and text_label.visible_ratio < 1.0:
-			lift = -4.0 * absf(sin(Time.get_ticks_msec() / 90.0))
-		node.position = actor.pos + Vector2(0, lift)
+		node.position = actor.pos  # diam selama dialog
 		node.z_index = int(actor.pos.y)
 
 
@@ -271,11 +268,9 @@ func _covered(centre: Vector2, at_zoom: float, angle: float) -> bool:
 
 func _apply_camera() -> void:
 	_place_actors()
-	# gerak halus supaya gambar tidak pernah diam
-	var drift := Vector2(sin(life * 0.33) * 9.0, cos(life * 0.27) * 5.0)
-	var breathe := zoom * (1.0 + sin(life * 0.21) * 0.015)
+	var breathe := zoom
 	var angle := deg_to_rad(roll)
-	var centre := camera + drift
+	var centre := camera
 	if not _covered(centre, breathe, angle):
 		var low := 0.0
 		var high := 1.0
@@ -393,7 +388,7 @@ func _say(who: String, expression: String, text: String) -> void:
 	# kamera condong ke yang sedang bicara
 	if who != "" and actors.has(who) and not (moving_camera and moving_camera.is_running()):
 		moving_camera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		moving_camera.tween_property(self, "camera", Vector2(878, 622).lerp(actors[who].pos + Vector2(0, -20), 0.3), 0.7)
+		moving_camera.tween_property(self, "camera", Vector2(lerpf(840.0, actors[who].pos.x, 0.2), 640.0), 0.7)
 	box.show()
 	who_label.text = NAMES.get(who, "")
 	face.visible = who != ""
@@ -402,7 +397,7 @@ func _say(who: String, expression: String, text: String) -> void:
 		if not ResourceLoader.exists(path):
 			path = "res://a/face/%s/senyum.png" % who
 		face.texture = load(path)
-	text_label.position = Vector2(162 if who != "" else 22, 28 if who != "" else 18)
+	text_label.position = Vector2(162 if who != "" else 22, 27 if who != "" else 18)
 	text_label.size.x = 606 - text_label.position.x
 	text_label.text = text
 	text_label.visible_ratio = 0.0
@@ -496,7 +491,11 @@ func _talk() -> void:
 	index = 0
 	_once(effect, "lembut")
 	var middle: Vector2 = (actors.leo.pos + actors[who].pos) / 2
-	_shot(1.45, middle + Vector2(0, -5), 1.2, 0.0)
+	# keduanya harus utuh di atas kotak dialog
+	var top: float = minf(actors.leo.pos.y, actors[who].pos.y) - 110.0
+	var bottom: float = maxf(actors.leo.pos.y, actors[who].pos.y)
+	var fit := minf(1.3, 232.0 / (bottom - top))
+	_shot(fit, Vector2(middle.x, (top + bottom) / 2.0 + 48.0 / fit), 1.2, 0.0)
 	_next()
 
 
@@ -534,6 +533,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	life += delta
+	town.frozen = box.visible
 	shake = maxf(0.0, shake - delta * 9.0)
 	hint.visible = waiting and text_label.visible_ratio >= 1.0
 	if box.visible and speaker != "" and text_label.visible_ratio < 1.0:

@@ -43,28 +43,30 @@ def key(path, kind):
     return Image.fromarray(np.dstack([rgb, solid * 255]).astype(np.uint8), "RGBA")
 
 
-def unstool(sheet):
-    """Buang bangku bawaan gambar duduk: bidang berwarna kayu di bagian bawah beserta garis luarnya."""
-    a = np.array(sheet)
-    rgb, solid = a[..., :3].astype(int), a[..., 3] > 0
-    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-    ys = np.where(solid.any(axis=1))[0]
-    low = np.zeros_like(solid)
-    low[int(ys[0] + (ys[-1] - ys[0]) * 0.66):] = True
-    wood = solid & low & (r >= 70) & (r <= 215) & (r - g >= 28) & (g - b >= 12) & (b < 115) & (g * 100 < r * 73)
-    label, n = ndimage.label(ndimage.binary_opening(wood, iterations=1))
-    sizes = ndimage.sum(np.ones_like(label), label, range(1, n + 1))
-    wood = np.isin(label, [i + 1 for i, s in enumerate(sizes) if s > 400])
-    dark = solid & (rgb.max(axis=2) < 46)
-    body = solid & ~dark & ~ndimage.binary_dilation(wood, iterations=2)
-    gone = (dark & low & ~ndimage.binary_dilation(body, iterations=13)) | wood
-    # pinggiran bangku yang tipis: warna kayu/antara di sekitar bidang yang sudah dibuang
-    fringe = solid & low & ndimage.binary_dilation(wood, iterations=14) & (r - g >= 14) & (g - b >= 4) & (g * 100 < r * 78) & (r < 200)
-    a[..., 3][gone | fringe] = 0
-    left = a[..., 3] > 0
-    a[..., 3][low & left & ~ndimage.binary_opening(left, iterations=4)] = 0
-    rest = a[..., 3] > 0  # serpihan sisa garis
-    label, n = ndimage.label(rest)
+# garis bangku bawaan tiap pose, dijiplak dari potongan yang diperbesar: (x awal, y awal, skala), titik-titik
+STOOLS = {
+    "leo": [(80, 440, 2.70, 0, [95,345, 165,345, 185,375, 215,400, 228,420, 235,505, 232,545, 218,585, 215,665, 108,665, 100,450, 92,440]),
+            (80, 440, 2.70, 0, [710,345, 640,345, 610,380, 580,410, 568,440, 565,505, 575,545, 590,585, 595,665, 700,665, 705,455, 712,440]),
+            (80, 440, 2.70, 0, [388,385, 412,385, 412,450, 388,450])],
+    "sam": [(200, 400, 2.70, 813, [852,262, 940,260, 965,290, 982,335, 1000,385, 1002,440, 1012,470, 1000,520, 992,640, 875,640, 875,395, 852,380]),
+            (200, 400, 2.70, 813, [1540,262, 1470,260, 1445,292, 1428,335, 1416,385, 1413,440, 1402,470, 1405,520, 1408,640, 1515,640, 1515,395, 1540,380])],
+    "ode": [(1490, 400, 2.70, 1599, [1765,250, 1850,232, 1895,256, 1955,270, 2080,277, 2180,292, 2212,305, 2222,350, 2212,520, 2212,640, 1765,640])],
+    "thea": [(1040, 340, 2.75, 0, [268,350, 320,354, 370,378, 440,386, 520,376, 580,352, 612,318, 700,322, 700,665, 285,665, 288,560, 285,470, 266,455])],
+    "mhs1": [(200, 260, 2.75, 913, [1340,348, 1392,327, 1470,318, 1560,292, 1600,292, 1640,320, 1640,595, 1335,595, 1328,560, 1345,480, 1338,420])],
+    "mhs2": [(590, 780, 2.75, 1690, [1855,250, 1925,250, 2000,268, 2070,285, 2112,300, 2125,335, 2140,400, 2145,450, 2150,500, 2150,570, 1855,570])],
+}
+
+
+def unstool(sheet, *who, shift=(0, 0)):
+    """Hapus bangku bawaan gambar duduk hanya di dalam garis jiplakan, badan tokoh tidak disentuh."""
+    out = sheet.copy()
+    draw = ImageDraw.Draw(out)
+    for name in who:
+        for x0, y0, f, origin, pts in STOOLS[name]:
+            draw.polygon([(x0 + (pts[i] - origin) / f - shift[0], y0 + pts[i + 1] / f - shift[1])
+                          for i in range(0, len(pts), 2)], fill=(0, 0, 0, 0))
+    a = np.array(out)
+    label, n = ndimage.label(a[..., 3] > 0)  # serpihan
     sizes = ndimage.sum(np.ones_like(label), label, range(1, n + 1))
     a[..., 3][np.isin(label, [i + 1 for i, s in enumerate(sizes) if s < 1500])] = 0
     return Image.fromarray(a, "RGBA")
@@ -155,7 +157,7 @@ for who, file, kind in (("leo", "duduk_leo.jpg", "black"), ("ode", "duduk_ode.we
         tmp.unlink()
     else:
         sheet = key(ZK / file, kind)
-    poses = figures(unstool(sheet), full(sheet), 4)
+    poses = figures(unstool(sheet, who), full(sheet), 4)
     save(poses, [f"{who}_sit_{n}" for n in ("front", "back", "left", "right")], HERO)
 
 # hero berdiri dan jalan
@@ -187,7 +189,8 @@ save(figures(sheet, full(sheet), 5), [f"ibu_{n}" for n in ("front", "left", "rig
 
 sheet = key(ZK / "mahasiswa.webp", "green")
 for who, top, bottom in (("mhs1", 0, 0.5), ("mhs2", 0.5, 1.0)):
-    one = unstool(sheet.crop((0, int(sheet.height * top), sheet.width, int(sheet.height * bottom))))
+    y0 = int(sheet.height * top)
+    one = unstool(sheet.crop((0, y0, sheet.width, int(sheet.height * bottom))), who, shift=(0, y0))
     row = figures(one, full(one), 3)
     save(row, [f"{who}_{n}" for n in ("left", "right", "ketik")], 100)
 

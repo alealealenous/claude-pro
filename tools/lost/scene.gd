@@ -13,11 +13,13 @@ const COVERS := [
 ]
 const PATH_A := Vector2(790, 782)   # trotoar, ujung dekat lampu
 const PATH_B := Vector2(1400, 552)
+const WALK_SPEED := 42.0
 
 var walkers: Array = []
 var cars: Array = []
 var idlers: Array = []
 var clock := 0.0
+var frozen := false  # figuran yang duduk/jaga diam selama dialog
 var spawn := 2.5
 var queue := ["motor_naik", "mobil_turun", "motor_turun"]
 
@@ -45,11 +47,12 @@ func _ready() -> void:
 	# ibu warung di teras, dua mahasiswa di meja kiri
 	_idler(["ibu_masak", "ibu_masak", "ibu_front", "ibu_sapa", "ibu_left", "ibu_masak", "ibu_right"], Vector2(992, 486), 2.6)
 	_idler(["mhs1_left"], Vector2(739, 600), 3.0)
-	_idler(["mhs2_right", "mhs2_ketik"], Vector2(646, 610), 0.7)
+	_idler(["mhs2_right"], Vector2(646, 610), 0.7)
+	# satu arah, kecepatan sama, jarak sama: tidak pernah bertabrakan
 	for i in 3:
 		var who: String = ["kakek", "kurir", "karyawati"][i]
-		var sprite := sprite_at(who + "_l0", PATH_A)
-		walkers.append({"who": who, "node": sprite, "at": [0.15, 0.6, 0.85][i], "way": [1.0, -1.0, 1.0][i], "speed": [38.0, 62.0, 50.0][i]})
+		var sprite := sprite_at(who + "_r0", PATH_A)
+		walkers.append({"who": who, "node": sprite, "at": i / 3.0})
 
 
 func sprite_at(sprite_name: String, at: Vector2) -> Sprite2D:
@@ -77,17 +80,14 @@ func _process(delta: float) -> void:
 	clock += delta
 	for idler: Dictionary in idlers:
 		var frames: Array = idler.frames
-		set_art(idler.node, frames[int(clock / idler.pace) % frames.size()])
-		idler.node.position = idler.base + Vector2(0, -1.0 if fmod(clock * 1.3 + idler.pace, 2.0) < 1.0 else 0.0)
+		if not frozen:
+			set_art(idler.node, frames[int(clock / idler.pace) % frames.size()])
 	var length := PATH_A.distance_to(PATH_B)
 	for walker: Dictionary in walkers:
-		walker.at += walker.way * walker.speed / length * delta
-		if walker.at > 1.05 or walker.at < -0.05:
-			walker.way = -walker.way
+		walker.at = fposmod(walker.at + WALK_SPEED / length * delta, 1.0)
 		var node: Sprite2D = walker.node
-		set_art(node, "%s_%s%d" % [walker.who, "r" if walker.way > 0 else "l", int(clock * walker.speed / 9.0) % 4])
-		# yang berlawanan arah berjalan sedikit bersisian
-		node.position = PATH_A.lerp(PATH_B, walker.at) + Vector2(0, 0 if walker.way > 0 else 12)
+		set_art(node, "%s_r%d" % [walker.who, int(clock * WALK_SPEED / 9.0) % 4])
+		node.position = PATH_A.lerp(PATH_B, walker.at)
 		node.z_index = int(node.position.y)
 		node.modulate.a = clampf(minf(walker.at, 1.0 - walker.at) * 14.0, 0.0, 1.0)
 	spawn -= delta
