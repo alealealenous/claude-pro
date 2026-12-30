@@ -135,21 +135,7 @@ for dx, dy in ((17, -70), (83, -70)):
     latar.alpha_composite(moved)
 latar.convert("RGB").save(OUT / "latar.png")
 
-# hero duduk
-for who, file, kind in (("ode", "duduk_ode.webp", "alpha"),
-                        ("thea", "duduk_thea.webp", "alpha")):
-    sheet = key(ZK / file, kind)
-    poses = figures(unstool(sheet, who), full(sheet), 4)
-    save(poses, [f"{who}_sit_{n}" for n in ("front", "back", "left", "right")], HERO)
-
-# hero berdiri dan jalan
-for who in ("ode", "thea"):
-    sheet = key(ART / f"{who}_set.png", "magenta")
-    stand = figures(sheet, (0, 0, 1536, 378), 4)
-    save([stand[0], stand[2]], [f"{who}_front", f"{who}_back"], HERO)
-    for side, box in (("l", (0, 395, 1536, 675)), ("r", (0, 700, 1536, 1000))):
-        save(figures(sheet, box, 8), [f"{who}_{side}{i}" for i in range(8)], HERO, True)
-# Leo dan Sam gaya taktik klasik: empat arah serong, jalan 6 langkah, duduk
+# keempat hero gaya taktik klasik: empat arah serong, jalan 6 langkah, duduk
 def no_mole(piece):
     """Buang tahi lalat (titik gelap kecil yang dikelilingi kulit) sebelum gambar dicerminkan."""
     a = np.array(piece.convert("RGBA")).astype(int)
@@ -169,7 +155,7 @@ def no_mole(piece):
     return Image.fromarray(a.astype(np.uint8))
 
 
-for who in ("leo", "sam"):
+for who in ("leo", "ode", "sam", "thea"):
     sheet = key(ART / f"{who}_fft.webp", "magenta")
     row = lambda top, bottom, n: figures(sheet, (0, top, sheet.width, bottom), n)
     save(row(0, 262, 4), [f"{who}_front_l", f"{who}_front", f"{who}_back_l", f"{who}_back"], HERO)
@@ -180,7 +166,7 @@ for who in ("leo", "sam"):
     save([mirror(s) for s in up], [f"{who}_ul{i}" for i in range(6)], HERO, True)
     sit = row(765, sheet.height, 4)
     save(sit, [f"{who}_sit_{n}" for n in ("left", "right", "back", "back_r")], HERO)
-    # hadap meja: Leo ke kanan bawah, Sam ke kiri bawah
+    # hadap meja: Leo ke kanan bawah, yang lain ke kiri bawah
     save(sit[1:2] if who == "leo" else sit[0:1], [f"{who}_sit_front"], HERO)
 
 # NPC lewat

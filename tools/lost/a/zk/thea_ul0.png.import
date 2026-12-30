@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ch64pe1mg6ipe"
-path="res://.godot/imported/thea_r6.png-4e2ff23e18564cd4af1e048df1761d03.ctex"
+uid="uid://cr5hf7b4blh15"
+path="res://.godot/imported/thea_ul0.png-91edab1548ec0a37a6756d2c12140cec.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://a/zk/thea_r6.png"
-dest_files=["res://.godot/imported/thea_r6.png-4e2ff23e18564cd4af1e048df1761d03.ctex"]
+source_file="res://a/zk/thea_ul0.png"
+dest_files=["res://.godot/imported/thea_ul0.png-91edab1548ec0a37a6756d2c12140cec.ctex"]
 
 [params]
 
