@@ -5,7 +5,7 @@ const STEPS := [
 	["skip_point"],
 	["amb", "kota"], ["rain", true], ["ambience"],
 	["song", "storm"],
-	["card", "THE LOST OF INDUZA", "Zakrya"],
+	["card", "Zakrya", "Suatu sore, di tengah gerimis"],
 	["show", "ode", 829, 685, "sit_right"], ["show", "leo", 846, 614, "sit_front"],
 	["show", "sam", 912, 614, "sit_front"], ["show", "thea", 924, 677, "sit_left"],
 	["shot", 0.95, 980, 575, 0.0, 0.0], ["drive", "motor_turun"],

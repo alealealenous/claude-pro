@@ -26,7 +26,12 @@ var hint: Label
 var fader: ColorRect
 var card_title: Label
 var card_sub: Label
-var credit: Label
+var cover: Control        # layar judul
+var cover_art: TextureRect
+var bars: Array[ColorRect] = []
+var glows: Array[Sprite2D] = []
+var prompt: Label
+var cover_move: Tween
 var objective: Label
 var skip_button: Button
 var talk_button: Button
@@ -60,7 +65,7 @@ var waiting := false
 var busy := false
 var typing: Tween
 var moving_camera: Tween
-var mode := "title"    # title, story, play
+var mode := "gate"     # gate, title, story, play
 var talked := {}
 var held := false
 var press := Vector2.ZERO
@@ -98,7 +103,7 @@ func _ready() -> void:
 	town = Scene.new()
 	world.add_child(town)
 	town.passed.connect(func(kind: String) -> void:
-		if mode == "title":
+		if mode in ["gate", "title"]:
 			return
 		_once(street, "deru_mobil" if kind.begins_with("mobil") else "deru_motor"))
 	music = _player(-11.0, true)
@@ -109,7 +114,7 @@ func _ready() -> void:
 	shout = _player(-7.0, false)
 	granny = _player(-2.0, false)
 	honk = _player(-10.0, false)
-	reaction = _player(-5.0, false)
+	reaction = _player(-7.0, false)
 	shout.finished.connect(func() -> void:  # "Dopi COD" selalu dua kali
 		if shout_again:
 			shout_again = false
@@ -120,7 +125,7 @@ func _ready() -> void:
 	blip = _player(-10.0, false)
 	_build_ui()
 	_apply_camera()
-	_title()
+	_gate()
 
 
 func _player(volume: float, looping: bool) -> AudioStreamPlayer:
@@ -251,9 +256,7 @@ func _build_ui() -> void:
 	card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card_sub = _label(ui, Vector2(20, 186), Vector2(600, 30), 16, Color("e8dcc8"))
 	card_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	credit = _label(ui, Vector2(20, 334), Vector2(600, 20), 10, Color("8d8299"))
-	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	credit.text = "Musik: Pufino - Irish Waltz, Aylex - Storm (freetouse.com) · Efek: Google Sound Library"
+	_build_cover()
 	skip_button = _button("Lewati »", Vector2(540, 10), Vector2(90, 34), _skip)
 	_clear_overlay()
 
@@ -265,20 +268,123 @@ func _clear_overlay() -> void:
 	zoom_button.hide()
 
 
-func _title() -> void:
-	mode = "title"
+func _build_cover() -> void:
+	cover = Control.new()
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.size = Vector2(640, 360)
+	cover.clip_contents = true
+	ui.add_child(cover)
+	ui.move_child(cover, 0)  # di bawah hujan, di bawah tirai
+	cover_art = TextureRect.new()
+	cover_art.texture = load("res://a/zk/title.jpg")
+	cover_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	cover_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cover_art.size = Vector2(640, 360)
+	cover_art.pivot_offset = Vector2(320, 180)
+	cover_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.add_child(cover_art)
+	# pendar lampu yang berkedip pelan (titik dalam piksel gambar)
+	var dot := GradientTexture2D.new()
+	dot.gradient = Gradient.new()
+	dot.gradient.colors = PackedColorArray([Color(1, 0.75, 0.35, 0.55), Color(1, 0.6, 0.2, 0)])
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for spot in [Vector2(196, 500), Vector2(1413, 745), Vector2(40, 570), Vector2(1517, 265)]:
+		var glow := Sprite2D.new()
+		glow.texture = dot
+		glow.material = add
+		glow.position = spot * 640.0 / 1672.0
+		cover_art.add_child(glow)
+		glows.append(glow)
+	for top in [true, false]:  # garis hitam ala bioskop
+		var bar := ColorRect.new()
+		bar.color = Color.BLACK
+		bar.size = Vector2(640, 60)
+		bar.position = Vector2(0, -60 if top else 360)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cover.add_child(bar)
+		bars.append(bar)
+	prompt = _label(cover, Vector2(20, 307), Vector2(600, 18), 13, Color("fff2dc"))
+	prompt.text = "Ketuk untuk mulai"
+	var by := HBoxContainer.new()
+	by.position = Vector2(0, 325)
+	by.size = Vector2(640, 16)
+	by.alignment = BoxContainer.ALIGNMENT_CENTER
+	by.add_theme_constant_override("separation", 4)
+	by.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.add_child(by)
+	for part in ["Created by : Ale with", "♥", "in Bekasi City"]:
+		if part == "♥":  # digambar sendiri supaya pasti muncul
+			var holder := Control.new()
+			holder.custom_minimum_size = Vector2(13, 16)
+			var heart := Polygon2D.new()
+			heart.color = Color("ff4d6d")
+			heart.polygon = PackedVector2Array([Vector2(6.5, 14), Vector2(0.5, 8), Vector2(0.5, 5), Vector2(2.5, 3), Vector2(4.5, 3),
+				Vector2(6.5, 5), Vector2(8.5, 3), Vector2(10.5, 3), Vector2(12.5, 5), Vector2(12.5, 8)])
+			holder.add_child(heart)
+			by.add_child(holder)
+		else:
+			var word := Label.new()
+			word.text = part
+			word.add_theme_font_size_override("font_size", 11)
+			word.add_theme_color_override("font_color", Color("ffd27a"))
+			word.add_theme_color_override("font_outline_color", Color("1c1018"))
+			word.add_theme_constant_override("outline_size", 4)
+			by.add_child(word)
+	var music_by := _label(cover, Vector2(20, 341), Vector2(600, 12), 8, Color("a99fb8"))
+	music_by.text = "Musik: Pufino - Irish Waltz, Aylex - Storm (freetouse.com)"
+	music_by.add_theme_color_override("font_outline_color", Color("1c1018"))
+	music_by.add_theme_constant_override("outline_size", 3)
+	for label in [prompt, music_by]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.add_theme_color_override("font_outline_color", Color("1c1018"))
+	prompt.add_theme_constant_override("outline_size", 5)
+
+
+## browser baru mengizinkan suara setelah layar disentuh
+func _gate() -> void:
+	mode = "gate"
 	skip_button.hide()
-	_song("storm")
-	credit.show()
-	card_title.text = "THE LOST OF INDUZA"
-	card_sub.text = "Ketuk untuk mulai"
+	cover.hide()
+	card_title.text = ""
+	card_sub.text = "Ketuk untuk membuka"
 	card_title.show()
 	card_sub.show()
 
 
+func _title() -> void:
+	mode = "title"
+	skip_button.hide()
+	card_title.hide()
+	card_sub.hide()
+	_song("storm")
+	cover.show()
+	rain.emitting = true
+	cover_art.scale = Vector2(1.18, 1.18)
+	cover_art.position = Vector2(0, -14)
+	prompt.modulate.a = 0.0
+	bars[0].position.y = -60
+	bars[1].position.y = 360
+	cover_move = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	cover_move.tween_property(cover_art, "scale", Vector2(1.0, 1.0), 9.0)
+	cover_move.tween_property(cover_art, "position", Vector2.ZERO, 9.0)
+	cover_move.tween_property(bars[0], "position:y", -46.0, 2.0)  # tipis, judul tetap utuh
+	cover_move.tween_property(bars[1], "position:y", 354.0, 2.0)
+	_fade(0.0, 2.5)
+
+
+func _leave_title() -> void:
+	await _fade(1.0, 0.9)
+	cover.hide()
+	rain.emitting = false
+	_start()
+
+
 func _start() -> void:
 	mode = "story"
-	credit.hide()
 	steps = Story.STEPS
 	index = 0
 	skip_button.show()
@@ -471,10 +577,11 @@ func _say(who: String, expression: String, text: String) -> void:
 func _advance() -> void:
 	if busy:
 		return
+	if mode == "gate":
+		_title()
+		return
 	if mode == "title":
-		card_title.hide()
-		card_sub.hide()
-		_start()
+		_leave_title()
 		return
 	if not waiting:
 		return
@@ -596,8 +703,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	life += delta
+	if cover.visible:
+		for i in glows.size():
+			glows[i].scale = Vector2.ONE * (0.75 + 0.1 * sin(life * 2.3 + i * 1.7) + 0.04 * sin(life * 11.0 + i))
+		if mode == "title" and fader.modulate.a < 0.1:
+			prompt.modulate.a = 0.55 + 0.45 * sin(life * 2.6)
 	town.frozen = box.visible
-	if mode != "title":
+	if mode not in ["gate", "title"]:
 		# air mendidih makin keras kalau kamera dekat warung; keramaian mengecil saat dialog
 		var near_warung := clampf(1.0 - camera.distance_to(Vector2(985, 480)) / 320.0, 0.0, 1.0)
 		stove.volume_db = lerpf(-24.0, -7.0, near_warung)
@@ -620,7 +732,7 @@ func _process(delta: float) -> void:
 		if shown >= letters + 2:
 			letters = shown
 			_once(blip, "blip_" + speaker)
-	if mode != "title" and rain.emitting:  # bunyi jalanan sesekali
+	if mode not in ["gate", "title"] and rain.emitting:  # bunyi jalanan sesekali
 		street_time -= delta
 		if street_time <= 0.0:
 			street_time = randf_range(6.0, 11.0)
