@@ -4,7 +4,7 @@ extends Node2D
 const Story := preload("res://story.gd")
 const Scene := preload("res://scene.gd")
 const NAMES := {"leo": "Leo", "ode": "Ode", "sam": "Sam", "thea": "Thea"}
-const PLAY_ZOOM := 1.65
+const PLAY_ZOOM := 1.2
 const SAFE := Vector2(940, 580)  # pusat kafe; kamera selalu bisa kembali ke sini
 # bagian gambar yang boleh disorot (tanpa ruang kosong di luar diorama)
 const VIEW := [Vector2(150, 250), Vector2(420, 105), Vector2(730, 10), Vector2(880, 60), Vector2(1150, 105), Vector2(1320, 170),
@@ -68,6 +68,7 @@ var typing: Tween
 var moving_camera: Tween
 var screen_size := Vector2(640, 360)
 var sky_art: TextureRect
+var diorama: ColorRect
 var backdrop: TextureRect
 var music_by: Label
 var by_line: HBoxContainer
@@ -205,7 +206,16 @@ func _button(text: String, pos: Vector2, size: Vector2, action: Callable) -> But
 
 
 func _build_ui() -> void:
+	var post := CanvasLayer.new()  # di atas dunia, di bawah teks dan tombol
+	post.layer = 1
+	add_child(post)
+	diorama = ColorRect.new()
+	diorama.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	diorama.material = ShaderMaterial.new()
+	diorama.material.shader = load("res://diorama.gdshader")
+	post.add_child(diorama)
 	ui = CanvasLayer.new()
+	ui.layer = 2
 	add_child(ui)
 	rain = CPUParticles2D.new()
 	rain.position = Vector2(340, -20)
@@ -276,6 +286,7 @@ func _layout() -> void:
 	var h := screen_size.y
 	var mid := w / 2.0
 	sky_art.size = screen_size
+	diorama.size = screen_size
 	rain.position = Vector2(mid + 20, -20)
 	rain.emission_rect_extents = Vector2(mid + 40, 4)
 	box.position = Vector2(mid - 310, h - 100)
@@ -516,7 +527,7 @@ func _shot(to_zoom: float, at: Vector2, seconds: float, to_roll: float) -> void:
 
 
 func _zoom() -> void:
-	play_zoom = 2.1 if is_equal_approx(play_zoom, PLAY_ZOOM) else (1.3 if play_zoom > PLAY_ZOOM else PLAY_ZOOM)
+	play_zoom = 1.6 if is_equal_approx(play_zoom, PLAY_ZOOM) else (0.95 if play_zoom > PLAY_ZOOM else PLAY_ZOOM)
 	_once(effect, "tanya")
 	_shot(play_zoom, actors.leo.pos + Vector2(0, -50), 0.5, 0.0)
 
