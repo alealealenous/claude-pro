@@ -49,10 +49,10 @@ jobs:
           mv index.pck $PCK
           sed -i "s/\"index.pck\"/\"$PCK\"/; s/\"executable\":\"index\"/\"executable\":\"index\",\"mainPack\":\"$PCK\"/" index.html
           grep -q "\"mainPack\":\"$PCK\"" index.html
-          # blog cerita di /cerita/
-          mkdir -p build/web/cerita && cp tools/cerita/*.html tools/cerita/*.jpg tools/cerita/*.png build/web/cerita/
           # pembukaan game LOST di /lost/
           cd $GITHUB_WORKSPACE
+          # blog cerita di /cerita/
+          mkdir -p build/web/cerita && cp tools/cerita/*.html tools/cerita/*.jpg tools/cerita/*.png build/web/cerita/
           mkdir -p build/web/lost
           $GODOT --headless --path tools/lost --import
           $GODOT --headless --path tools/lost --export-release Web
