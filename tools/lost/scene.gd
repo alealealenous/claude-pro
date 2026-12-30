@@ -46,7 +46,7 @@ func _ready() -> void:
 		piece.z_index = cover[0]
 		add_child(piece)
 	# ibu warung di teras, dua mahasiswa di meja kiri
-	_idler(["ibu_front", "ibu_front", "ibu_sapa", "ibu_left", "ibu_front", "ibu_right"], Vector2(992, 486), 2.6)
+	_idler(["ibu_front", "ibu_front", "ibu_sapa", "ibu_left", "ibu_front", "ibu_right"], Vector2(905, 506), 2.6)
 	_idler(["mhs1_left"], Vector2(739, 600), 3.0)
 	_idler(["mhs2_right"], Vector2(646, 610), 0.7)
 	# satu arah, kecepatan sama, jarak sama: tidak pernah bertabrakan
