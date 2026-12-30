@@ -12,7 +12,7 @@ const SAFE := Vector2(940, 580)  # pusat kafe; kamera selalu bisa kembali ke sin
 const VIEW := [Vector2(0, 0), Vector2(1672, 0), Vector2(1672, 941), Vector2(0, 941)]
 const CUTSCENE := 0.75  # pengali zoom adegan: makin kecil makin jauh
 # titik ajak bicara para saksi: [tempat Leo mendekat, jarak, tinggi tanda seru]
-const WITNESS := {"ibu": [Vector2(892, 574), 110.0, Vector2(905, 414)], "mhs": [Vector2(692, 615), 100.0, Vector2(692, 500)]}
+const WITNESS := {"ibu": [Vector2(892, 574), 110.0, Vector2(980, 372)], "mhs": [Vector2(692, 615), 100.0, Vector2(692, 500)]}
 # lantai yang bisa diinjak Leo, dan meja/tiang yang menghalangi
 const FLOOR := [Vector2(440, 640), Vector2(560, 560), Vector2(620, 535), Vector2(790, 540), Vector2(1000, 600), Vector2(1100, 615),
 	Vector2(1230, 565), Vector2(1440, 540), Vector2(1470, 565), Vector2(830, 815), Vector2(700, 750), Vector2(560, 690)]
