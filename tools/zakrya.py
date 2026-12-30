@@ -100,7 +100,29 @@ def figures(sheet, box, count):
     return out
 
 
-def save(pieces, names, height, centre_head=False):
+def chibi(piece, neck, legs):
+    """Proporsi chibi: kepala dibesarkan, badan dipendekkan. Perubahannya halus, tanpa sambungan."""
+    a = np.array(piece.convert("RGBa")).astype(float)
+    h, w = a.shape[:2]
+    ys = np.arange(h) + 0.5
+    body = np.clip((ys / h - neck) / 0.14 + 0.5, 0, 1)
+    body = body * body * (3 - 2 * body)
+    tall = 1.14 * (1 - body) + legs * body
+    wide = 1.14 * (1 - body) + 0.97 * body
+    edges = np.concatenate([[0], np.cumsum(tall)])
+    out_h = int(round(edges[-1]))
+    src_y = np.interp(np.arange(out_h) + 0.5, edges, np.arange(h + 1))
+    out_w = int(w * 1.14) + 2
+    src_x = (np.arange(out_w) + 0.5 - out_w / 2)[None, :] / np.interp(src_y, ys, wide)[:, None] + w / 2
+    at = [np.repeat(src_y[:, None] - 0.5, out_w, 1), src_x - 0.5]
+    out = np.dstack([ndimage.map_coordinates(a[..., c], at, order=1, mode="constant") for c in range(4)])
+    out = Image.frombytes("RGBa", (out_w, out_h), np.clip(out, 0, 255).astype(np.uint8).tobytes()).convert("RGBA")
+    box = out.getbbox()
+    half = max(out_w / 2 - box[0], box[2] - out_w / 2)  # tetap terpusat
+    return out.crop((int(out_w / 2 - half), box[1], int(round(out_w / 2 + half)), box[3]))
+
+
+def save(pieces, names, height, centre_head=False, neck=0.0, legs=0.8):
     """Satu skala untuk satu kelompok; kerapatan piksel sama dengan latar, kaki di dasar."""
     scale = height / max(p.height for p in pieces)
     for piece, name in zip(pieces, names):
@@ -111,7 +133,12 @@ def save(pieces, names, height, centre_head=False):
             wide = Image.new("RGBA", (half * 2, piece.height))
             wide.paste(piece, (int(half - mid), 0))
             piece = wide
-        small = piece.convert("RGBa").resize((round(piece.width * scale), round(piece.height * scale)), Image.LANCZOS)
+        size = scale
+        if neck:  # tinggi akhirnya ikut jadi sedikit lebih mungil
+            full_h = piece.height
+            piece = chibi(piece, neck, legs)
+            size = scale * 0.95 * min(1.0, full_h / piece.height)
+        small = piece.convert("RGBa").resize((round(piece.width * size), round(piece.height * size)), Image.LANCZOS)
         small.convert("RGBA").save(OUT / f"{name}.png")
 
 
@@ -158,41 +185,41 @@ for who, file, kind in (("leo", "duduk_leo.jpg", "black"), ("ode", "duduk_ode.we
     else:
         sheet = key(ZK / file, kind)
     poses = figures(unstool(sheet, who), full(sheet), 4)
-    save(poses, [f"{who}_sit_{n}" for n in ("front", "back", "left", "right")], HERO)
+    save(poses, [f"{who}_sit_{n}" for n in ("front", "back", "left", "right")], HERO, neck=0.54, legs=0.88)
 
 # hero berdiri dan jalan
 for who in ("ode", "sam", "thea"):
     sheet = key(ART / f"{who}_set.png", "magenta")
     stand = figures(sheet, (0, 0, 1536, 378), 4)
-    save([stand[0], stand[2]], [f"{who}_front", f"{who}_back"], HERO)
+    save([stand[0], stand[2]], [f"{who}_front", f"{who}_back"], HERO, neck=0.53, legs=0.76)
     for side, box in (("l", (0, 395, 1536, 675)), ("r", (0, 700, 1536, 1000))):
-        save(figures(sheet, box, 8), [f"{who}_{side}{i}" for i in range(8)], HERO, True)
+        save(figures(sheet, box, 8), [f"{who}_{side}{i}" for i in range(8)], HERO, True, 0.53, 0.76)
 sheet = key(ART / "ale_set.png", "magenta")
 stand = figures(sheet, (955, 772, 1536, 1020), 3)
-save(stand[:2], ["leo_front", "leo_back"], HERO)
+save(stand[:2], ["leo_front", "leo_back"], HERO, neck=0.53, legs=0.76)
 walk = key(ART / "ale_walk.png", "magenta")
 steps = [figures(walk, (0, y, 1536, y + 512), 4) for y in (0, 512)]
 steps = steps[0] + steps[1]
-save(steps, [f"leo_l{i}" for i in range(8)], HERO, True)
-save([mirror(s) for s in steps], [f"leo_r{i}" for i in range(8)], HERO, True)
+save(steps, [f"leo_l{i}" for i in range(8)], HERO, True, 0.53, 0.76)
+save([mirror(s) for s in steps], [f"leo_r{i}" for i in range(8)], HERO, True, 0.53, 0.76)
 
 # NPC lewat
 sheet = key(ZK / "npc_jalan.webp", "green")
 h = sheet.height
 for who, top, bottom in (("kakek", 0, 0.32), ("kurir", 0.345, 0.645), ("karyawati", 0.67, 1.0)):
     row = figures(sheet, (0, int(h * top), sheet.width, int(h * bottom)), 6)
-    save(row[2:], [f"{who}_l{i}" for i in range(4)], HERO, True)
-    save([mirror(s) for s in row[2:]], [f"{who}_r{i}" for i in range(4)], HERO, True)
+    save(row[2:], [f"{who}_l{i}" for i in range(4)], HERO, True, 0.47, 0.76)
+    save([mirror(s) for s in row[2:]], [f"{who}_r{i}" for i in range(4)], HERO, True, 0.47, 0.76)
 
 sheet = key(ZK / "ibu_warung.webp", "green")
-save(figures(sheet, full(sheet), 5), [f"ibu_{n}" for n in ("front", "left", "right", "masak", "sapa")], HERO)
+save(figures(sheet, full(sheet), 5), [f"ibu_{n}" for n in ("front", "left", "right", "masak", "sapa")], HERO, neck=0.45, legs=0.8)
 
 sheet = key(ZK / "mahasiswa.webp", "green")
 for who, top, bottom in (("mhs1", 0, 0.5), ("mhs2", 0.5, 1.0)):
     y0 = int(sheet.height * top)
     one = unstool(sheet.crop((0, y0, sheet.width, int(sheet.height * bottom))), who, shift=(0, y0))
     row = figures(one, full(one), 3)
-    save(row, [f"{who}_{n}" for n in ("left", "right", "ketik")], 100)
+    save(row, [f"{who}_{n}" for n in ("left", "right", "ketik")], 100, neck=0.5, legs=0.9)
 
 sheet = key(ZK / "kendaraan.webp", "green")
 top = figures(sheet, (0, 0, sheet.width, sheet.height // 2), 2)

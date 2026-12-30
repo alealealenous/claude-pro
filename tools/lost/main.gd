@@ -4,7 +4,7 @@ extends Node2D
 const Story := preload("res://story.gd")
 const Scene := preload("res://scene.gd")
 const NAMES := {"leo": "Leo", "ode": "Ode", "sam": "Sam", "thea": "Thea"}
-const PLAY_ZOOM := 1.15
+const PLAY_ZOOM := 1.65
 const SAFE := Vector2(940, 580)  # pusat kafe; kamera selalu bisa kembali ke sini
 # bagian gambar yang boleh disorot (tanpa ruang kosong di luar diorama)
 const VIEW := [Vector2(150, 250), Vector2(420, 105), Vector2(730, 10), Vector2(880, 60), Vector2(1150, 105), Vector2(1320, 170),
@@ -12,7 +12,8 @@ const VIEW := [Vector2(150, 250), Vector2(420, 105), Vector2(730, 10), Vector2(8
 # lantai yang bisa diinjak Leo, dan meja/tiang yang menghalangi
 const FLOOR := [Vector2(440, 640), Vector2(560, 560), Vector2(620, 535), Vector2(790, 540), Vector2(1000, 600), Vector2(1100, 615),
 	Vector2(1230, 565), Vector2(1440, 540), Vector2(1470, 565), Vector2(830, 815), Vector2(700, 750), Vector2(560, 690)]
-const BLOCKS := [Vector3(692, 575, 62), Vector3(876, 650, 82), Vector3(1158, 578, 66), Vector3(767, 778, 22), Vector3(575, 650, 30)]
+const BLOCKS := [Vector3(692, 575, 62), Vector3(876, 650, 82), Vector3(1158, 578, 66), Vector3(767, 778, 22), Vector3(575, 650, 30),
+	Vector3(618, 702, 34), Vector3(668, 725, 44)]
 
 var world: Node2D
 var town: Node2D
@@ -65,6 +66,11 @@ var waiting := false
 var busy := false
 var typing: Tween
 var moving_camera: Tween
+var screen_size := Vector2(640, 360)
+var sky_art: TextureRect
+var backdrop: TextureRect
+var music_by: Label
+var by_line: HBoxContainer
 var mode := "gate"     # gate, title, story, play
 var talked := {}
 var held := false
@@ -98,6 +104,7 @@ func _ready() -> void:
 	glow.size = Vector2(640, 360)
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	sky.add_child(glow)
+	sky_art = glow
 	world = Node2D.new()
 	add_child(world)
 	town = Scene.new()
@@ -124,6 +131,8 @@ func _ready() -> void:
 	effect = _player(-4.0, false)
 	blip = _player(-10.0, false)
 	_build_ui()
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	_apply_camera()
 	_gate()
 
@@ -261,6 +270,33 @@ func _build_ui() -> void:
 	_clear_overlay()
 
 
+func _layout() -> void:
+	screen_size = get_viewport().get_visible_rect().size
+	var w := screen_size.x
+	var h := screen_size.y
+	var mid := w / 2.0
+	sky_art.size = screen_size
+	rain.position = Vector2(mid + 20, -20)
+	rain.emission_rect_extents = Vector2(mid + 40, 4)
+	box.position = Vector2(mid - 310, h - 100)
+	objective.position = Vector2(mid - 300, 8)
+	talk_button.position = Vector2(w - 130, h - 64)
+	zoom_button.position = Vector2(14, h - 54)
+	skip_button.position = Vector2(w - 100, 10)
+	fader.size = screen_size
+	card_title.position = Vector2(mid - 300, h / 2.0 - 50)
+	card_sub.position = Vector2(mid - 300, h / 2.0 + 6)
+	cover.size = screen_size
+	backdrop.size = screen_size
+	cover_art.position.x = mid - 320
+	cover_art.material.set_shader_parameter("fade", 0.09 if w > 660.0 else 0.0)
+	for bar in bars:
+		bar.size.x = w
+	prompt.position.x = mid - 300
+	by_line.position.x = mid - 320
+	music_by.position.x = mid - 300
+
+
 func _clear_overlay() -> void:
 	box.hide()
 	objective.hide()
@@ -275,12 +311,24 @@ func _build_cover() -> void:
 	cover.clip_contents = true
 	ui.add_child(cover)
 	ui.move_child(cover, 0)  # di bawah hujan, di bawah tirai
+	backdrop = TextureRect.new()  # pengisi pinggir layar lebar
+	backdrop.texture = load("res://a/zk/title.jpg")
+	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	backdrop.modulate = Color(0.35, 0.33, 0.45)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.add_child(backdrop)
 	cover_art = TextureRect.new()
 	cover_art.texture = load("res://a/zk/title.jpg")
 	cover_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	cover_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cover_art.size = Vector2(640, 360)
 	cover_art.pivot_offset = Vector2(320, 180)
+	var soft := ShaderMaterial.new()  # tepi kiri-kanan melebur ke latar pengisi
+	soft.shader = Shader.new()
+	soft.shader.code = "shader_type canvas_item; uniform float fade = 0.0; void fragment() { COLOR.a *= smoothstep(0.0, max(fade, 0.0001), UV.x) * smoothstep(0.0, max(fade, 0.0001), 1.0 - UV.x); }"
+	cover_art.material = soft
 	cover_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cover.add_child(cover_art)
 	# pendar lampu yang berkedip pelan (titik dalam piksel gambar)
@@ -310,6 +358,7 @@ func _build_cover() -> void:
 	prompt = _label(cover, Vector2(20, 307), Vector2(600, 18), 13, Color("fff2dc"))
 	prompt.text = "Ketuk untuk mulai"
 	var by := HBoxContainer.new()
+	by_line = by
 	by.position = Vector2(0, 325)
 	by.size = Vector2(640, 16)
 	by.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -334,7 +383,7 @@ func _build_cover() -> void:
 			word.add_theme_color_override("font_outline_color", Color("1c1018"))
 			word.add_theme_constant_override("outline_size", 4)
 			by.add_child(word)
-	var music_by := _label(cover, Vector2(20, 341), Vector2(600, 12), 8, Color("a99fb8"))
+	music_by = _label(cover, Vector2(20, 341), Vector2(600, 12), 8, Color("a99fb8"))
 	music_by.text = "Musik: Pufino - Irish Waltz, Aylex - Storm (freetouse.com)"
 	music_by.add_theme_color_override("font_outline_color", Color("1c1018"))
 	music_by.add_theme_constant_override("outline_size", 3)
@@ -364,13 +413,13 @@ func _title() -> void:
 	cover.show()
 	rain.emitting = true
 	cover_art.scale = Vector2(1.18, 1.18)
-	cover_art.position = Vector2(0, -14)
+	cover_art.position = Vector2((screen_size.x - 640) / 2.0, -14)
 	prompt.modulate.a = 0.0
 	bars[0].position.y = -60
 	bars[1].position.y = 360
 	cover_move = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	cover_move.tween_property(cover_art, "scale", Vector2(1.0, 1.0), 9.0)
-	cover_move.tween_property(cover_art, "position", Vector2.ZERO, 9.0)
+	cover_move.tween_property(cover_art, "position", Vector2((screen_size.x - 640) / 2.0, 0), 9.0)
 	cover_move.tween_property(bars[0], "position:y", -46.0, 2.0)  # tipis, judul tetap utuh
 	cover_move.tween_property(bars[1], "position:y", 354.0, 2.0)
 	_fade(0.0, 2.5)
@@ -422,7 +471,8 @@ func _place_actors() -> void:
 
 ## benar kalau seluruh layar masih berisi gambar kota
 func _covered(centre: Vector2, at_zoom: float, angle: float) -> bool:
-	for corner in [Vector2(-320, -180), Vector2(320, -180), Vector2(320, 180), Vector2(-320, 180)]:
+	var half := screen_size / 2.0
+	for corner in [-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]:
 		if not Geometry2D.is_point_in_polygon(centre + corner.rotated(-angle) / at_zoom, PackedVector2Array(VIEW)):
 			return false
 	return true
@@ -432,6 +482,8 @@ func _apply_camera() -> void:
 	_place_actors()
 	var breathe := zoom
 	var angle := deg_to_rad(roll)
+	while breathe < 4.0 and not _covered(SAFE, breathe, angle):  # jangan sampai keluar gambar
+		breathe *= 1.03
 	var centre := camera
 	if not _covered(centre, breathe, angle):
 		var low := 0.0
@@ -446,7 +498,7 @@ func _apply_camera() -> void:
 	var jitter := Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
 	world.scale = Vector2(breathe, breathe)
 	world.rotation = angle
-	world.position = Vector2(320, 180) + jitter - (centre * breathe).rotated(angle)
+	world.position = screen_size / 2.0 + jitter - (centre * breathe).rotated(angle)
 
 
 func _shot(to_zoom: float, at: Vector2, seconds: float, to_roll: float) -> void:
@@ -464,7 +516,7 @@ func _shot(to_zoom: float, at: Vector2, seconds: float, to_roll: float) -> void:
 
 
 func _zoom() -> void:
-	play_zoom = 1.6 if play_zoom < 1.3 else (0.85 if play_zoom > 1.4 else PLAY_ZOOM)
+	play_zoom = 2.1 if is_equal_approx(play_zoom, PLAY_ZOOM) else (1.3 if play_zoom > PLAY_ZOOM else PLAY_ZOOM)
 	_once(effect, "tanya")
 	_shot(play_zoom, actors.leo.pos + Vector2(0, -50), 0.5, 0.0)
 
