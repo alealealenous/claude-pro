@@ -26,6 +26,7 @@ var hint: Label
 var fader: ColorRect
 var card_title: Label
 var card_sub: Label
+var credit: Label
 var objective: Label
 var skip_button: Button
 var talk_button: Button
@@ -39,12 +40,16 @@ var stove: AudioStreamPlayer
 var street: AudioStreamPlayer
 var shout: AudioStreamPlayer
 var shout_time := 4.0
+var shout_again := false
+var reaction: AudioStreamPlayer
 var horn_time := 6.0
 var granny: AudioStreamPlayer
 var honk: AudioStreamPlayer
 var fading: Tween
-const MOOD := {"bingung": "lagu_heran", "mikir": "lagu_heran", "ketawa": "lagu_lucu", "cengengesan": "lagu_lucu",
-	"pede": "lagu_lucu", "panik": "lagu_tegang", "kaget": "lagu_tegang"}
+# bunyi reaksi untuk obrolan bebas, menurut ekspresi
+const MOOD := {"bingung": "heran", "mikir": "misteri", "ketawa": "ketawa", "cengengesan": "ketawa", "pede": "semangat",
+	"semangat": "semangat", "panik": "tegang", "kaget": "kaget", "marah": "kesel", "capek": "hela", "pusing": "lucu"}
+const MP3 := ["ibu", "paket", "storm", "waltz"]
 var effect: AudioStreamPlayer
 var blip: AudioStreamPlayer
 var rain: CPUParticles2D
@@ -104,6 +109,11 @@ func _ready() -> void:
 	shout = _player(-7.0, false)
 	granny = _player(-2.0, false)
 	honk = _player(-10.0, false)
+	reaction = _player(-5.0, false)
+	shout.finished.connect(func() -> void:  # "Dopi COD" selalu dua kali
+		if shout_again:
+			shout_again = false
+			shout.play())
 	sound = _player(-7.0, true)
 	drizzle = _player(-12.0, true)
 	effect = _player(-4.0, false)
@@ -123,7 +133,7 @@ func _player(volume: float, looping: bool) -> AudioStreamPlayer:
 
 
 func _loop(player: AudioStreamPlayer, sound_name: String) -> void:
-	var path := "res://a/amb/%s.wav" % sound_name
+	var path := "res://a/amb/%s.%s" % [sound_name, "mp3" if sound_name in MP3 else "wav"]
 	if sound_name == "":
 		player.stop()
 		player.stream = null
@@ -133,7 +143,9 @@ func _loop(player: AudioStreamPlayer, sound_name: String) -> void:
 
 
 ## ganti lagu dengan transisi halus
-func _song(sound_name: String, semitones := 0) -> void:
+func _song(sound_name: String) -> void:
+	if sound_name != "" and music.playing and music.stream != null and music.stream.resource_path.ends_with(sound_name + ".mp3"):
+		return
 	var old := music
 	music = music_two
 	music_two = old
@@ -145,14 +157,13 @@ func _song(sound_name: String, semitones := 0) -> void:
 	music.stream = null
 	if sound_name != "":
 		music.volume_db = -30.0
-		music.pitch_scale = pow(2.0, semitones / 12.0)  # tiap dialog beda nada dan tempo
 		_loop(music, sound_name)
-		fading.tween_property(music, "volume_db", -11.0, 0.7)
+		fading.tween_property(music, "volume_db", -13.0, 0.7)
 	fading.chain().tween_callback(old.stop)
 
 
 func _once(player: AudioStreamPlayer, sound_name: String) -> void:
-	player.stream = load("res://a/amb/%s.%s" % [sound_name, "mp3" if sound_name == "ibu" else "wav"])
+	player.stream = load("res://a/amb/%s.%s" % [sound_name, "mp3" if sound_name in MP3 else "wav"])
 	player.play()
 
 
@@ -240,6 +251,9 @@ func _build_ui() -> void:
 	card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card_sub = _label(ui, Vector2(20, 186), Vector2(600, 30), 16, Color("e8dcc8"))
 	card_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credit = _label(ui, Vector2(20, 334), Vector2(600, 20), 10, Color("8d8299"))
+	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credit.text = "Musik: Pufino - Irish Waltz, Aylex - Storm (freetouse.com) · Efek: Google Sound Library"
 	skip_button = _button("Lewati »", Vector2(540, 10), Vector2(90, 34), _skip)
 	_clear_overlay()
 
@@ -254,6 +268,8 @@ func _clear_overlay() -> void:
 func _title() -> void:
 	mode = "title"
 	skip_button.hide()
+	_song("storm")
+	credit.show()
 	card_title.text = "THE LOST OF INDUZA"
 	card_sub.text = "Ketuk untuk mulai"
 	card_title.show()
@@ -262,6 +278,7 @@ func _title() -> void:
 
 func _start() -> void:
 	mode = "story"
+	credit.hide()
 	steps = Story.STEPS
 	index = 0
 	skip_button.show()
@@ -357,11 +374,13 @@ func _next() -> void:
 		match step[0]:
 			"amb":
 				_loop(sound, step[1])
+			"react":
+				_once(reaction, "react_" + step[1])
 			"ambience":
 				_loop(chatter, "keramaian")
 				_loop(stove, "masak")
 			"song":
-				_song(step[1], step[2] if step.size() > 2 else 0)
+				_song(step[1])
 			"sfx":
 				_once(granny if step[1] == "ibu" else effect, step[1])
 			"rain":
@@ -445,7 +464,7 @@ func _say(who: String, expression: String, text: String) -> void:
 	text_label.visible_ratio = 0.0
 	letters = 0
 	typing = create_tween()
-	typing.tween_property(text_label, "visible_ratio", 1.0, text.length() * 0.028)
+	typing.tween_property(text_label, "visible_ratio", 1.0, text.length() * 0.036)
 	waiting = true
 
 
@@ -523,10 +542,10 @@ func _talk() -> void:
 	talked[who] = true
 	steps = []
 	for line in Story.TALK[who]:
-		steps.append(["song", MOOD.get(line[1], "santai"), steps.size() % 5 - 2])
+		if MOOD.has(line[1]):
+			steps.append(["react", MOOD[line[1]]])
 		steps.append(["say", line[0], line[1], line[2]])
 	if talked.size() == 3:
-		steps.append(["song", "misteri"])
 		steps.append_array(Story.ENDING)
 		steps.append(["done"])
 	else:
@@ -549,7 +568,7 @@ func _title_again() -> void:
 	actors.clear()
 	rain.emitting = false
 	_song("")
-	for player in [sound, drizzle, chatter, stove, street, shout, granny, honk]:
+	for player in [sound, drizzle, chatter, stove, street, shout, granny, honk, reaction]:
 		_loop(player, "")
 	fader.modulate.a = 1.0
 	waiting = false
@@ -586,7 +605,8 @@ func _process(delta: float) -> void:
 		shout_time -= delta
 		if shout_time <= 0.0:
 			shout_time = randf_range(10.0, 13.0)
-			shout.volume_db = -13.0 if box.visible else -7.0
+			shout.volume_db = -12.0 if box.visible else -6.0
+			shout_again = true
 			_once(shout, "paket")
 		horn_time -= delta
 		if horn_time <= 0.0:
@@ -597,7 +617,7 @@ func _process(delta: float) -> void:
 	hint.visible = waiting and text_label.visible_ratio >= 1.0
 	if box.visible and speaker != "" and text_label.visible_ratio < 1.0:
 		var shown := int(text_label.visible_ratio * text_label.text.length())
-		if shown >= letters + 3:
+		if shown >= letters + 2:
 			letters = shown
 			_once(blip, "blip_" + speaker)
 	if mode != "title" and rain.emitting:  # bunyi jalanan sesekali

@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://mxe8n0x3u3uv"
-path="res://.godot/imported/paket.wav-ee8f66cceb788cf314d5a51b13374197.sample"
+uid="uid://dauy0k5wgfpgi"
+path="res://.godot/imported/react_kesel.wav-6d0484c76788e952c299569b6d3f29dc.sample"
 
 [deps]
 
-source_file="res://a/amb/paket.wav"
-dest_files=["res://.godot/imported/paket.wav-ee8f66cceb788cf314d5a51b13374197.sample"]
+source_file="res://a/amb/react_kesel.wav"
+dest_files=["res://.godot/imported/react_kesel.wav-6d0484c76788e952c299569b6d3f29dc.sample"]
 
 [params]
 
