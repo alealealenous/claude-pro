@@ -6,7 +6,7 @@ const Scene := preload("res://scene.gd")
 const NAMES := {"leo": "Leo", "ode": "Ode", "sam": "Sam", "thea": "Thea"}
 # warga: [nama, sprite untuk potret, bunyi ketik]
 const FOLK := {"ibu": ["Ibu Warung", "ibu_front", "thea"], "mhs": ["Mahasiswa", "mhs2_right", "ode"], "kakek": ["Kakek", "kakek_r0", "sam"]}
-const PLAY_ZOOM := 0.9
+const PLAY_ZOOM := 0.66
 const SAFE := Vector2(940, 580)  # pusat kafe; kamera selalu bisa kembali ke sini
 # seluruh gambar boleh disorot: kotanya diorama di atas latar gelap
 const VIEW := [Vector2(0, 0), Vector2(1672, 0), Vector2(1672, 941), Vector2(0, 941)]
@@ -40,8 +40,6 @@ var prompt: Label
 var cover_move: Tween
 var objective: Label
 var skip_button: Button
-var talk_button: Button
-var zoom_button: Button
 var music: AudioStreamPlayer
 var sound: AudioStreamPlayer
 var drizzle: AudioStreamPlayer
@@ -85,12 +83,13 @@ var touch := false
 var pad: Node2D
 var notes: Panel
 var notes_label: Label
-var notes_button: Button
 var choices: Array[Button] = []
 var options: Array = []
 var picked := 0
 var guard := 0.0        # ketukan diabaikan sesaat setelah obrolan dibuka
 var marks := {}
+var last_goal := ""
+var goal_fade: Tween
 var talked := {}
 var held := false
 var press := Vector2.ZERO
@@ -284,8 +283,6 @@ func _build_ui() -> void:
 	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objective.add_theme_color_override("font_outline_color", Color("1c1018"))
 	objective.add_theme_constant_override("outline_size", 6)
-	talk_button = _button("Ngobrol", Vector2(510, 296), Vector2(116, 50), _talk)
-	zoom_button = _button("Zoom", Vector2(14, 306), Vector2(86, 42), _zoom)
 
 	fader = ColorRect.new()
 	fader.color = Color("0d0914")
@@ -321,10 +318,6 @@ func _layout() -> void:
 	rain.emission_rect_extents = Vector2(mid + 40, 4)
 	box.position = Vector2(mid - 310, h - 100)
 	objective.position = Vector2(mid - 300, 10)
-	talk_button.position = Vector2(mid - 90, h - 44)
-	talk_button.size = Vector2(180, 36)
-	zoom_button.position = Vector2(14, 8)
-	zoom_button.size = Vector2(96, 30)
 	if notes:
 		notes.position = Vector2(mid - 220, h / 2.0 - 95)
 		for i in choices.size():
@@ -349,10 +342,7 @@ func _layout() -> void:
 func _clear_overlay() -> void:
 	box.hide()
 	objective.hide()
-	talk_button.hide()
-	zoom_button.hide()
-	if notes_button:
-		notes_button.hide()
+	if notes:
 		notes.hide()
 		pad.hide()
 
@@ -603,7 +593,7 @@ func _shot(to_zoom: float, at: Vector2, seconds: float, to_roll: float) -> void:
 
 
 func _zoom() -> void:
-	play_zoom = 1.25 if is_equal_approx(play_zoom, PLAY_ZOOM) else (0.7 if play_zoom > PLAY_ZOOM else PLAY_ZOOM)
+	play_zoom = 0.95 if is_equal_approx(play_zoom, PLAY_ZOOM) else PLAY_ZOOM
 	_once(effect, "tanya")
 	_shot(play_zoom, actors.leo.pos + Vector2(0, -50), 0.5, 0.0)
 
@@ -788,14 +778,17 @@ func _resume() -> void:
 	speaker = ""
 	town.halt = false
 	_shot(play_zoom, actors.leo.pos + Vector2(0, -50), 0.7, 0.0)
-	zoom_button.show()
-	notes_button.text = "Catatan %d/3" % clues.size()
-	notes_button.show()
 	pad.visible = touch
-	objective.text = "Cari petunjuk soal Istana Abran (%d/3)" % clues.size() if clues.size() < 3 else "Lengkap! Balik ke meja, rundingin bareng."
-	if not touch:
-		objective.text += "  ·  panah: jalan, A: ajak bicara, S: catatan"
-	objective.show()
+	var goal := "Tanya orang bertanda ! soal Istana Abran" if clues.size() < 3 else "Petunjuk lengkap, balik ke meja"
+	if goal != last_goal:
+		last_goal = goal
+		objective.text = goal if touch else goal + "  (A: bicara, S: catatan)"
+		objective.show()
+		objective.modulate.a = 1.0
+		if goal_fade:
+			goal_fade.kill()
+		goal_fade = create_tween()
+		goal_fade.tween_property(objective, "modulate:a", 0.0, 1.0).set_delay(4.0)
 
 
 func _talk() -> void:
@@ -843,8 +836,8 @@ func _talk() -> void:
 	# keduanya harus utuh di atas kotak dialog
 	var top: float = minf(actors.leo.pos.y, at.y) - 110.0
 	var bottom: float = maxf(actors.leo.pos.y, at.y)
-	var fit := minf(1.05, 232.0 / (bottom - top))
-	_shot(fit, Vector2(middle.x, (top + bottom) / 2.0 + 48.0 / fit), 1.0, 0.0)
+	var fit := maxf(play_zoom, min_zoom)
+	_shot(fit, Vector2(middle.x, (top + bottom) / 2.0 + 48.0 / fit), 0.8, 0.0)
 	_next()
 
 
@@ -885,12 +878,10 @@ func _build_quest() -> void:
 	var title := _label(notes, Vector2(16, 10), Vector2(408, 22), 16, Color("ffd27a"))
 	title.text = "Catatan Leo: Istana Abran"
 	notes_label = _label(notes, Vector2(16, 40), Vector2(408, 142), 12, Color("fff2dc"))
-	notes_button = _button("Catatan", Vector2(14, 44), Vector2(96, 30), _toggle_notes)
-	notes_button.hide()
-	for who in ["ibu", "mhs", "kakek"]:
+	for who in ["ibu", "mhs", "kakek", "ode", "sam", "thea"]:
 		var mark := Label.new()
 		mark.text = "!"
-		mark.add_theme_font_size_override("font_size", 30)
+		mark.add_theme_font_size_override("font_size", 42)
 		mark.add_theme_color_override("font_color", Color("ffd23f"))
 		mark.add_theme_color_override("font_outline_color", Color("1c1018"))
 		mark.add_theme_constant_override("outline_size", 9)
@@ -905,6 +896,7 @@ func _build_quest() -> void:
 ## tombol di layar HP: panah di kiri, A dan B di kanan
 func _build_pad() -> void:
 	pad = Node2D.new()
+	pad.modulate.a = 0.7
 	ui.add_child(pad)
 	pad.hide()
 	for spec in [["ui_left", "", Vector2(0, 42)], ["ui_right", "", Vector2(84, 42)], ["ui_up", "", Vector2(42, 0)],
@@ -999,6 +991,7 @@ func _toggle_notes() -> void:
 func _title_again() -> void:
 	talked.clear()
 	clues.clear()
+	last_goal = ""
 	town.halt = false
 	for who: String in actors:
 		actors[who].node.queue_free()
@@ -1086,9 +1079,19 @@ func _process(delta: float) -> void:
 func _marks() -> void:
 	for who: String in marks:
 		var mark: Label = marks[who]
-		mark.visible = mode == "play" and not clues.has(who)
-		var at: Vector2 = town.walkers[0].node.position + Vector2(0, -92) if who == "kakek" else WITNESS[who][2]
-		mark.position = at + Vector2(-7, -34 + sin(life * 4.0) * 4.0)
+		var at := Vector2.ZERO
+		if who in FOLK:
+			mark.visible = mode == "play" and not clues.has(who)
+			at = town.walkers[0].node.position + Vector2(0, -92) if who == "kakek" else WITNESS[who][2]
+		else:
+			mark.visible = mode == "play" and actors.has(who) and (clues.size() >= 3 or not talked.has(who))
+			if mark.visible:
+				at = actors[who].pos + Vector2(0, -92)
+		# yang sedang dalam jangkauan jadi lebih besar dan putih
+		var close := near == who
+		mark.scale = Vector2.ONE * (1.35 if close else 1.0)
+		mark.modulate = Color(1.6, 1.6, 2.4) if close else Color.WHITE
+		mark.position = at + Vector2(-9, -46 + sin(life * 4.0) * 4.0)
 
 
 func _walk(delta: float) -> void:
@@ -1130,10 +1133,6 @@ func _walk(delta: float) -> void:
 		if score < best:
 			best = score
 			near = who
-	talk_button.visible = near != ""
-	if near != "":
-		var label: String = FOLK[near][0] if near in FOLK else NAMES[near]
-		talk_button.text = "A  Bicara: %s" % label
 
 
 func _walkable(point: Vector2) -> bool:
