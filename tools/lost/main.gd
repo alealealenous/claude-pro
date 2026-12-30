@@ -33,6 +33,15 @@ var zoom_button: Button
 var music: AudioStreamPlayer
 var sound: AudioStreamPlayer
 var drizzle: AudioStreamPlayer
+var music_two: AudioStreamPlayer
+var chatter: AudioStreamPlayer
+var stove: AudioStreamPlayer
+var street: AudioStreamPlayer
+var shout: AudioStreamPlayer
+var shout_time := 14.0
+var fading: Tween
+const MOOD := {"bingung": "lagu_heran", "mikir": "lagu_heran", "ketawa": "lagu_lucu", "cengengesan": "lagu_lucu",
+	"pede": "lagu_lucu", "panik": "lagu_tegang", "kaget": "lagu_tegang"}
 var effect: AudioStreamPlayer
 var blip: AudioStreamPlayer
 var rain: CPUParticles2D
@@ -81,9 +90,20 @@ func _ready() -> void:
 	town = Scene.new()
 	world.add_child(town)
 	town.passed.connect(func(kind: String) -> void:
-		if mode != "title" and not effect.playing and kind.begins_with("motor"):
-			_once(effect, "motor"))
+		if mode == "title":
+			return
+		var car := kind.begins_with("mobil")
+		_once(street, "deru_mobil" if car else "deru_motor")
+		if randf() < 0.55:
+			get_tree().create_timer(randf_range(0.6, 1.4)).timeout.connect(func() -> void:
+				if mode != "title":
+					_once(effect, "klakson_mobil" if car else "klakson_motor")))
 	music = _player(-11.0, true)
+	music_two = _player(-60.0, true)
+	chatter = _player(-13.0, true)
+	stove = _player(-22.0, true)
+	street = _player(-9.0, false)
+	shout = _player(-7.0, false)
 	sound = _player(-7.0, true)
 	drizzle = _player(-12.0, true)
 	effect = _player(-4.0, false)
@@ -110,6 +130,27 @@ func _loop(player: AudioStreamPlayer, sound_name: String) -> void:
 	elif player.stream == null or player.stream.resource_path != path:
 		player.stream = load(path)
 		player.play()
+
+
+## ganti lagu dengan transisi halus
+func _song(sound_name: String) -> void:
+	var path := "res://a/amb/%s.wav" % sound_name
+	if sound_name != "" and music.stream != null and music.stream.resource_path == path and music.playing:
+		return
+	var old := music
+	music = music_two
+	music_two = old
+	if fading:
+		fading.kill()
+	fading = create_tween().set_parallel(true)
+	fading.tween_property(old, "volume_db", -50.0, 0.7)
+	music.stop()
+	music.stream = null
+	if sound_name != "":
+		music.volume_db = -30.0
+		_loop(music, sound_name)
+		fading.tween_property(music, "volume_db", -11.0, 0.7)
+	fading.chain().tween_callback(old.stop)
 
 
 func _once(player: AudioStreamPlayer, sound_name: String) -> void:
@@ -237,7 +278,7 @@ func _show_actor(who: String, x: float, y: float, pose: String) -> void:
 		var shadow := Polygon2D.new()
 		var ring := PackedVector2Array()
 		for i in 14:
-			ring.append(Vector2(cos(i * TAU / 14) * 46, sin(i * TAU / 14) * 16))
+			ring.append(Vector2(cos(i * TAU / 14) * 23, sin(i * TAU / 14) * 8))
 		shadow.polygon = ring
 		shadow.color = Color(0, 0, 0, 0.3)
 		shadow.show_behind_parent = true
@@ -318,8 +359,11 @@ func _next() -> void:
 		match step[0]:
 			"amb":
 				_loop(sound, step[1])
+			"ambience":
+				_loop(chatter, "keramaian")
+				_loop(stove, "masak")
 			"song":
-				_loop(music, step[1])
+				_song(step[1])
 			"sfx":
 				_once(effect, step[1])
 			"rain":
@@ -481,6 +525,7 @@ func _talk() -> void:
 	talked[who] = true
 	steps = []
 	for line in Story.TALK[who]:
+		steps.append(["song", MOOD.get(line[1], "santai")])
 		steps.append(["say", line[0], line[1], line[2]])
 	if talked.size() == 3:
 		steps.append(["song", "misteri"])
@@ -505,7 +550,8 @@ func _title_again() -> void:
 		actors[who].node.queue_free()
 	actors.clear()
 	rain.emitting = false
-	for player in [music, sound, drizzle]:
+	_song("")
+	for player in [sound, drizzle, chatter, stove, street, shout]:
 		_loop(player, "")
 	fader.modulate.a = 1.0
 	waiting = false
@@ -534,6 +580,15 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	life += delta
 	town.frozen = box.visible
+	if mode != "title":
+		# air mendidih makin keras kalau kamera dekat warung; keramaian mengecil saat dialog
+		var near_warung := clampf(1.0 - camera.distance_to(Vector2(985, 480)) / 320.0, 0.0, 1.0)
+		stove.volume_db = lerpf(-24.0, -7.0, near_warung)
+		chatter.volume_db = move_toward(chatter.volume_db, -19.0 if box.visible else -12.0, delta * 12.0)
+		shout_time -= delta
+		if shout_time <= 0.0 and not box.visible:
+			shout_time = randf_range(25.0, 40.0)
+			_once(shout, "paket")
 	shake = maxf(0.0, shake - delta * 9.0)
 	hint.visible = waiting and text_label.visible_ratio >= 1.0
 	if box.visible and speaker != "" and text_label.visible_ratio < 1.0:
@@ -546,7 +601,7 @@ func _process(delta: float) -> void:
 		if street_time <= 0.0:
 			street_time = randf_range(6.0, 11.0)
 			if not effect.playing:
-				_once(effect, ["piring", "bel"][randi() % 2])
+				_once(effect, "piring")
 	if mode == "play" and not busy:
 		_walk(delta)
 	_apply_camera()

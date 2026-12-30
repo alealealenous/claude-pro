@@ -101,8 +101,8 @@ def figures(sheet, box, count):
 
 
 def save(pieces, names, height, centre_head=False):
-    """Satu skala untuk satu kelompok; gambar disimpan 2x ukuran dunia, kaki di dasar."""
-    scale = height * 2 / max(p.height for p in pieces)
+    """Satu skala untuk satu kelompok; kerapatan piksel sama dengan latar, kaki di dasar."""
+    scale = height / max(p.height for p in pieces)
     for piece, name in zip(pieces, names):
         if centre_head:  # pusatkan di kepala supaya langkah tidak bergoyang
             head = piece.crop((0, 0, piece.width, piece.height // 3)).getbbox()

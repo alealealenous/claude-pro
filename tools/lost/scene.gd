@@ -45,7 +45,7 @@ func _ready() -> void:
 		piece.z_index = cover[0]
 		add_child(piece)
 	# ibu warung di teras, dua mahasiswa di meja kiri
-	_idler(["ibu_masak", "ibu_masak", "ibu_front", "ibu_sapa", "ibu_left", "ibu_masak", "ibu_right"], Vector2(992, 486), 2.6)
+	_idler(["ibu_front", "ibu_front", "ibu_sapa", "ibu_left", "ibu_front", "ibu_right"], Vector2(992, 486), 2.6)
 	_idler(["mhs1_left"], Vector2(739, 600), 3.0)
 	_idler(["mhs2_right"], Vector2(646, 610), 0.7)
 	# satu arah, kecepatan sama, jarak sama: tidak pernah bertabrakan
@@ -58,7 +58,6 @@ func _ready() -> void:
 func sprite_at(sprite_name: String, at: Vector2) -> Sprite2D:
 	var node := Sprite2D.new()
 	node.texture_filter = LINEAR
-	node.scale = Vector2(0.5, 0.5)
 	node.centered = false
 	set_art(node, sprite_name)
 	node.position = at
