@@ -188,6 +188,16 @@ const TALK := {
 
 const ENDING := [
 	["say", "leo", "serius", "Oke. Kita cari tahu. Bareng-bareng."],
+	["song", "storm"], ["shot", 0.85, 900, 560, 8.0, 0.0], ["react", "misteri"],
+	["narr", "Dahulu, Induza dikenal sebagai negeri yang makmur. Tanahnya subur, lautnya luas, dan kekayaan alamnya seolah tak pernah habis."],
+	["narr", "Namun, seiring berjalannya waktu, keadaan mulai berubah."],
+	["narr", "Harga kebutuhan terus meningkat. Kehidupan rakyat semakin sulit. Kekayaan yang seharusnya menjadi milik bersama perlahan hanya dinikmati segelintir orang."],
+	["narr", "Di tengah gedung-gedung yang semakin megah, masih banyak masyarakat yang harus berjuang hanya untuk memenuhi kebutuhan sehari-hari."],
+	["narr", "Janji demi janji terus terdengar. Namun, kehidupan rakyat tak kunjung membaik."],
+	["narr", "Sebagian mulai bertanya, sebagian memilih diam, dan sebagian lainnya perlahan kehilangan harapan."],
+	["narr", "Lantas, apa yang sebenarnya sedang terjadi pada negeri ini?"],
+	["narr", "Apakah Induza masih menjadi negeri yang dahulu mereka banggakan?"],
+	["narr", "Ataukah, tanpa disadari, sebuah bangsa sedang kehilangan masa depannya sendiri?"],
 	["card", "Bersambung", "Scene berikutnya menyusul"],
 ]
 
