@@ -137,49 +137,51 @@ latar.convert("RGB").save(OUT / "latar.png")
 
 # hero duduk
 for who, file, kind in (("ode", "duduk_ode.webp", "alpha"),
-                        ("sam", "duduk_sam.webp", "alpha"), ("thea", "duduk_thea.webp", "alpha")):
-    if who == "sam":  # tahi lalat hanya di pipi kiri: hapus dari pose hadap kanan
-        src = np.array(Image.open(ZK / file).convert("RGBA")).astype(int)
-        h, w = src.shape[:2]
-        x0, x1, y0, y1 = int(w * 0.835), int(w * 0.885), int(h * 0.355), int(h * 0.42)
-        area = src[y0:y1, x0:x1, :3]
-        skin = (area[..., 0] > 200) & (area[..., 1] > 140)
-        dots, n = ndimage.label(~skin)
-        for i in range(1, n + 1):
-            ys, xs = np.where(dots == i)
-            if len(ys) < 260 and ys.min() > 0 and xs.min() > 0 and ys.max() < area.shape[0] - 1 and xs.max() < area.shape[1] - 1:
-                spot = ndimage.binary_dilation(dots == i, iterations=2)
-                area[spot] = np.median(area[skin], axis=0).astype(int)
-                print("tahi lalat kanan dihapus:", len(ys), "px")
-        tmp = OUT / "_sam.png"
-        Image.fromarray(src.astype(np.uint8)).save(tmp)
-        sheet = key(tmp, kind)
-        tmp.unlink()
-    else:
-        sheet = key(ZK / file, kind)
+                        ("thea", "duduk_thea.webp", "alpha")):
+    sheet = key(ZK / file, kind)
     poses = figures(unstool(sheet, who), full(sheet), 4)
     save(poses, [f"{who}_sit_{n}" for n in ("front", "back", "left", "right")], HERO)
 
 # hero berdiri dan jalan
-for who in ("ode", "sam", "thea"):
+for who in ("ode", "thea"):
     sheet = key(ART / f"{who}_set.png", "magenta")
     stand = figures(sheet, (0, 0, 1536, 378), 4)
     save([stand[0], stand[2]], [f"{who}_front", f"{who}_back"], HERO)
     for side, box in (("l", (0, 395, 1536, 675)), ("r", (0, 700, 1536, 1000))):
         save(figures(sheet, box, 8), [f"{who}_{side}{i}" for i in range(8)], HERO, True)
-# Leo gaya taktik klasik: empat arah serong (depan/belakang x kiri/kanan), jalan 6 langkah, duduk
-sheet = key(ART / "leo_fft.webp", "magenta")
-row = lambda top, bottom, n: figures(sheet, (0, top, sheet.width, bottom), n)
-stand = row(0, 262, 4)
-save(stand, ["leo_front_l", "leo_front", "leo_back_l", "leo_back"], HERO)
-down, up = row(262, 515, 6), row(515, 765, 6)  # turun menghadap kiri, naik menghadap kanan
-save(down, [f"leo_l{i}" for i in range(6)], HERO, True)
-save([mirror(s) for s in down], [f"leo_r{i}" for i in range(6)], HERO, True)
-save(up, [f"leo_ur{i}" for i in range(6)], HERO, True)
-save([mirror(s) for s in up], [f"leo_ul{i}" for i in range(6)], HERO, True)
-sit = row(765, sheet.height, 4)
-save(sit, ["leo_sit_left", "leo_sit_right", "leo_sit_back", "leo_sit_back_r"], HERO)
-save(sit[1:2], ["leo_sit_front"], HERO)
+# Leo dan Sam gaya taktik klasik: empat arah serong, jalan 6 langkah, duduk
+def no_mole(piece):
+    """Buang tahi lalat (titik gelap kecil yang dikelilingi kulit) sebelum gambar dicerminkan."""
+    a = np.array(piece.convert("RGBA")).astype(int)
+    skin = (a[..., 0] > 200) & (a[..., 1] > 130) & (a[..., 3] > 200)
+    dots, n = ndimage.label(ndimage.binary_fill_holes(skin) & ~skin)
+    found = []
+    for i in range(1, n + 1):
+        ys, xs = np.where(dots == i)
+        h, w = np.ptp(ys) + 1, np.ptp(xs) + 1
+        if 4 <= len(ys) <= 60 and max(h, w) <= 9 and a[ys, xs, :3].mean() < 130 and 0.3 < ys.mean() / len(a) < 0.6:
+            found.append((ys.mean(), i))
+    if not found:
+        return piece
+    spot = ndimage.binary_dilation(dots == max(found)[1], iterations=2)  # yang paling bawah
+    a[spot, :3] = np.median(a[skin, :3], axis=0).astype(int)
+    print("tahi lalat dihapus di", [int(v.mean()) for v in np.where(spot)])
+    return Image.fromarray(a.astype(np.uint8))
+
+
+for who in ("leo", "sam"):
+    sheet = key(ART / f"{who}_fft.webp", "magenta")
+    row = lambda top, bottom, n: figures(sheet, (0, top, sheet.width, bottom), n)
+    save(row(0, 262, 4), [f"{who}_front_l", f"{who}_front", f"{who}_back_l", f"{who}_back"], HERO)
+    down, up = row(262, 515, 6), row(515, 765, 6)  # turun menghadap kiri, naik menghadap kanan
+    save(down, [f"{who}_l{i}" for i in range(6)], HERO, True)
+    save([mirror(no_mole(s) if who == "sam" else s) for s in down], [f"{who}_r{i}" for i in range(6)], HERO, True)
+    save(up, [f"{who}_ur{i}" for i in range(6)], HERO, True)
+    save([mirror(s) for s in up], [f"{who}_ul{i}" for i in range(6)], HERO, True)
+    sit = row(765, sheet.height, 4)
+    save(sit, [f"{who}_sit_{n}" for n in ("left", "right", "back", "back_r")], HERO)
+    # hadap meja: Leo ke kanan bawah, Sam ke kiri bawah
+    save(sit[1:2] if who == "leo" else sit[0:1], [f"{who}_sit_front"], HERO)
 
 # NPC lewat
 sheet = key(ZK / "npc_jalan.webp", "green")

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cmftd658ir1d8"
-path="res://.godot/imported/sam_r6.png-5d4c42f096ffc00b1b6a6fb419080e1e.ctex"
+uid="uid://bitbgw7umxqt5"
+path="res://.godot/imported/sam_ul1.png-79b85bc8b942d1abf00dd7a8d129420f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://a/zk/sam_r6.png"
-dest_files=["res://.godot/imported/sam_r6.png-5d4c42f096ffc00b1b6a6fb419080e1e.ctex"]
+source_file="res://a/zk/sam_ul1.png"
+dest_files=["res://.godot/imported/sam_ul1.png-79b85bc8b942d1abf00dd7a8d129420f.ctex"]
 
 [params]
 
