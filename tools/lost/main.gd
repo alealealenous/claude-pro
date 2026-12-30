@@ -67,12 +67,14 @@ var busy := false
 var typing: Tween
 var moving_camera: Tween
 var screen_size := Vector2(640, 360)
+var min_zoom := 0.1
 var sky_art: TextureRect
 var diorama: ColorRect
 var backdrop: TextureRect
 var music_by: Label
 var by_line: HBoxContainer
-var mode := "gate"     # gate, title, story, play
+var warm: Array[Resource] = []
+var mode := "load"     # gate, title, story, play
 var talked := {}
 var held := false
 var press := Vector2.ZERO
@@ -113,7 +115,7 @@ func _ready() -> void:
 	town = Scene.new()
 	world.add_child(town)
 	town.passed.connect(func(kind: String) -> void:
-		if mode in ["gate", "title"]:
+		if mode in ["load", "gate", "title"]:
 			return
 		_once(street, "deru_mobil" if kind.begins_with("mobil") else "deru_motor"))
 	music = _player(-11.0, true)
@@ -137,7 +139,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	_apply_camera()
-	_gate()
+	_load_all()
 
 
 func _player(volume: float, looping: bool) -> AudioStreamPlayer:
@@ -287,6 +289,15 @@ func _layout() -> void:
 	var w := screen_size.x
 	var h := screen_size.y
 	var mid := w / 2.0
+	var low := 0.1
+	var high := 4.0
+	for i in 20:
+		var half := (low + high) / 2.0
+		if _covered(SAFE, half, 0.0):
+			high = half
+		else:
+			low = half
+	min_zoom = high
 	sky_art.size = screen_size
 	diorama.size = screen_size
 	rain.position = Vector2(mid + 20, -20)
@@ -406,6 +417,32 @@ func _build_cover() -> void:
 	prompt.add_theme_constant_override("outline_size", 5)
 
 
+## semua suara dan wajah disiapkan di awal supaya tidak macet di tengah cerita
+func _load_all() -> void:
+	mode = "load"
+	skip_button.hide()
+	cover.hide()
+	card_sub.text = ""
+	card_title.show()
+	card_sub.show()
+	var files := PackedStringArray()
+	for file in ResourceLoader.list_directory("res://a/amb"):
+		if file.get_extension() in ["mp3", "wav"]:
+			files.append("res://a/amb/" + file)
+	for folder in ResourceLoader.list_directory("res://a/face"):
+		for file in ResourceLoader.list_directory("res://a/face/" + folder):
+			if file.get_extension() == "png":
+				files.append("res://a/face/%s%s" % [folder, file])
+	for i in files.size():
+		card_title.text = "Memuat... %d%%" % (i * 100 / files.size())
+		await get_tree().process_frame
+		var item: Resource = load(files[i])
+		warm.append(item)
+		if item is AudioStream and OS.has_feature("web"):
+			AudioServer.register_stream_as_sample(item)
+	_gate()
+
+
 ## browser baru mengizinkan suara setelah layar disentuh
 func _gate() -> void:
 	mode = "gate"
@@ -491,23 +528,26 @@ func _covered(centre: Vector2, at_zoom: float, angle: float) -> bool:
 	return true
 
 
+func _clamped(centre: Vector2, at_zoom: float, angle := 0.0) -> Vector2:
+	if _covered(centre, at_zoom, angle):
+		return centre
+	var low := 0.0
+	var high := 1.0
+	for i in 16:
+		var mid := (low + high) / 2.0
+		if _covered(centre.lerp(SAFE, mid), at_zoom, angle):
+			high = mid
+		else:
+			low = mid
+	return centre.lerp(SAFE, high)
+
+
 func _apply_camera() -> void:
 	_place_actors()
 	var breathe := zoom
 	var angle := deg_to_rad(roll)
-	while breathe < 4.0 and not _covered(SAFE, breathe, angle):  # jangan sampai keluar gambar
-		breathe *= 1.03
-	var centre := camera
-	if not _covered(centre, breathe, angle):
-		var low := 0.0
-		var high := 1.0
-		for i in 12:
-			var mid := (low + high) / 2.0
-			if _covered(centre.lerp(SAFE, mid), breathe, angle):
-				high = mid
-			else:
-				low = mid
-		centre = centre.lerp(SAFE, high)
+	breathe = maxf(breathe, min_zoom)  # jangan sampai keluar gambar
+	var centre := _clamped(camera, breathe, angle)
 	var jitter := Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
 	world.scale = Vector2(breathe, breathe)
 	world.rotation = angle
@@ -517,6 +557,11 @@ func _apply_camera() -> void:
 func _shot(to_zoom: float, at: Vector2, seconds: float, to_roll: float) -> void:
 	if moving_camera:
 		moving_camera.kill()
+	# mulai dan tujuan dijepit dulu, supaya tidak ada koreksi mendadak di tengah gerakan
+	to_zoom = maxf(to_zoom, min_zoom)
+	at = _clamped(at, to_zoom)
+	zoom = maxf(zoom, min_zoom)
+	camera = _clamped(camera, zoom)
 	if seconds <= 0.0:
 		zoom = to_zoom
 		camera = at
@@ -640,7 +685,7 @@ func _say(who: String, expression: String, text: String) -> void:
 
 
 func _advance() -> void:
-	if busy:
+	if busy or mode == "load":
 		return
 	if mode == "gate":
 		_title()
@@ -774,7 +819,7 @@ func _process(delta: float) -> void:
 		if mode == "title" and fader.modulate.a < 0.1:
 			prompt.modulate.a = 0.55 + 0.45 * sin(life * 2.6)
 	town.frozen = box.visible
-	if mode not in ["gate", "title"]:
+	if mode not in ["load", "gate", "title"]:
 		# air mendidih makin keras kalau kamera dekat warung; keramaian mengecil saat dialog
 		var near_warung := clampf(1.0 - camera.distance_to(Vector2(985, 480)) / 320.0, 0.0, 1.0)
 		stove.volume_db = lerpf(-24.0, -7.0, near_warung)
@@ -797,7 +842,7 @@ func _process(delta: float) -> void:
 		if shown >= letters + 2:
 			letters = shown
 			_once(blip, "blip_" + speaker)
-	if mode not in ["gate", "title"] and rain.emitting:  # bunyi jalanan sesekali
+	if mode not in ["load", "gate", "title"] and rain.emitting:  # bunyi jalanan sesekali
 		street_time -= delta
 		if street_time <= 0.0:
 			street_time = randf_range(6.0, 11.0)
