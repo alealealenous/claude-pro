@@ -72,6 +72,31 @@ def music_tegang():  # dengung rendah, detak jantung, gesekan naik
     return x
 
 
+def music_serius():  # nada panjang minor dan denyut pelan
+    x = np.zeros(int(RATE * 8))
+    for bar, chord in enumerate(((45, 52, 60), (41, 48, 57), (43, 50, 58), (40, 47, 56))):
+        s = t(2.0)
+        pad = sum(np.sin(2 * np.pi * note(n) * s) for n in chord) * np.sin(np.pi * s / 2.0) ** 0.6
+        place(x, bar * 2, pad, 0.22)
+        for k in range(4):
+            place(x, bar * 2 + k * 0.5, pluck(note(chord[0]), 0.3, 12), 0.5)
+    return x
+
+
+def music_semangat():  # derap cepat yang terang
+    x = np.zeros(int(RATE * 6))
+    chord = ((60, 64, 67), (65, 69, 72), (67, 71, 74), (65, 69, 72))
+    for bar in range(4):
+        for k in range(6):
+            place(x, bar * 1.5 + k * 0.25, pluck(note(chord[bar][k % 3] + 12), 0.25, 12), 0.7)
+        for k in range(3):
+            place(x, bar * 1.5 + k * 0.5, pluck(note(chord[bar][0] - 24), 0.3, 10), 0.9)
+            place(x, bar * 1.5 + k * 0.5 + 0.25, band(rng.standard_normal(500), 4000, 8000) * np.linspace(1, 0, 500), 0.25)
+    return x
+
+
+write("lagu_serius", music_serius(), 0.65)
+write("lagu_semangat", music_semangat(), 0.55)
 write("lagu_heran", music_heran(), 0.6)
 write("lagu_lucu", music_lucu(), 0.55)
 write("lagu_tegang", music_tegang(), 0.75)
@@ -122,7 +147,7 @@ def say(text, speed=1.0, pitch=1.0):
     return signal.resample(audio, int(len(audio) / pitch))  # naik/turunkan nada
 
 
-paket = np.concatenate([say("Pakeeet!", 1.35, 0.92), gap(0.25), say("Dopi se o de, kak!", 1.0, 0.92)])
+paket = np.concatenate([say("Dopi, se o de!", 1.15, 0.92), gap(0.45), say("Dopi, se o de!", 1.2, 0.94)])
 write("paket", band(paket, 180, 6000), 0.8)
 
 lines = ["Bang, es tehnya dua ya.", "Eh, besok jadi berangkat nggak?", "Mie rebusnya satu, pedes.", "Iya, gue juga bingung.",

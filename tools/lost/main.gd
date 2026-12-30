@@ -38,7 +38,10 @@ var chatter: AudioStreamPlayer
 var stove: AudioStreamPlayer
 var street: AudioStreamPlayer
 var shout: AudioStreamPlayer
-var shout_time := 14.0
+var shout_time := 4.0
+var horn_time := 6.0
+var granny: AudioStreamPlayer
+var honk: AudioStreamPlayer
 var fading: Tween
 const MOOD := {"bingung": "lagu_heran", "mikir": "lagu_heran", "ketawa": "lagu_lucu", "cengengesan": "lagu_lucu",
 	"pede": "lagu_lucu", "panik": "lagu_tegang", "kaget": "lagu_tegang"}
@@ -92,18 +95,15 @@ func _ready() -> void:
 	town.passed.connect(func(kind: String) -> void:
 		if mode == "title":
 			return
-		var car := kind.begins_with("mobil")
-		_once(street, "deru_mobil" if car else "deru_motor")
-		if randf() < 0.55:
-			get_tree().create_timer(randf_range(0.6, 1.4)).timeout.connect(func() -> void:
-				if mode != "title":
-					_once(effect, "klakson_mobil" if car else "klakson_motor")))
+		_once(street, "deru_mobil" if kind.begins_with("mobil") else "deru_motor"))
 	music = _player(-11.0, true)
 	music_two = _player(-60.0, true)
 	chatter = _player(-13.0, true)
 	stove = _player(-22.0, true)
 	street = _player(-9.0, false)
 	shout = _player(-7.0, false)
+	granny = _player(-2.0, false)
+	honk = _player(-10.0, false)
 	sound = _player(-7.0, true)
 	drizzle = _player(-12.0, true)
 	effect = _player(-4.0, false)
@@ -133,10 +133,7 @@ func _loop(player: AudioStreamPlayer, sound_name: String) -> void:
 
 
 ## ganti lagu dengan transisi halus
-func _song(sound_name: String) -> void:
-	var path := "res://a/amb/%s.wav" % sound_name
-	if sound_name != "" and music.stream != null and music.stream.resource_path == path and music.playing:
-		return
+func _song(sound_name: String, semitones := 0) -> void:
 	var old := music
 	music = music_two
 	music_two = old
@@ -148,13 +145,14 @@ func _song(sound_name: String) -> void:
 	music.stream = null
 	if sound_name != "":
 		music.volume_db = -30.0
+		music.pitch_scale = pow(2.0, semitones / 12.0)  # tiap dialog beda nada dan tempo
 		_loop(music, sound_name)
 		fading.tween_property(music, "volume_db", -11.0, 0.7)
 	fading.chain().tween_callback(old.stop)
 
 
 func _once(player: AudioStreamPlayer, sound_name: String) -> void:
-	player.stream = load("res://a/amb/%s.wav" % sound_name)
+	player.stream = load("res://a/amb/%s.%s" % [sound_name, "mp3" if sound_name == "ibu" else "wav"])
 	player.play()
 
 
@@ -363,9 +361,9 @@ func _next() -> void:
 				_loop(chatter, "keramaian")
 				_loop(stove, "masak")
 			"song":
-				_song(step[1])
+				_song(step[1], step[2] if step.size() > 2 else 0)
 			"sfx":
-				_once(effect, step[1])
+				_once(granny if step[1] == "ibu" else effect, step[1])
 			"rain":
 				rain.emitting = step[1]
 				_loop(drizzle, "hujan" if step[1] else "")
@@ -525,7 +523,7 @@ func _talk() -> void:
 	talked[who] = true
 	steps = []
 	for line in Story.TALK[who]:
-		steps.append(["song", MOOD.get(line[1], "santai")])
+		steps.append(["song", MOOD.get(line[1], "santai"), steps.size() % 5 - 2])
 		steps.append(["say", line[0], line[1], line[2]])
 	if talked.size() == 3:
 		steps.append(["song", "misteri"])
@@ -551,7 +549,7 @@ func _title_again() -> void:
 	actors.clear()
 	rain.emitting = false
 	_song("")
-	for player in [sound, drizzle, chatter, stove, street, shout]:
+	for player in [sound, drizzle, chatter, stove, street, shout, granny, honk]:
 		_loop(player, "")
 	fader.modulate.a = 1.0
 	waiting = false
@@ -586,9 +584,15 @@ func _process(delta: float) -> void:
 		stove.volume_db = lerpf(-24.0, -7.0, near_warung)
 		chatter.volume_db = move_toward(chatter.volume_db, -19.0 if box.visible else -12.0, delta * 12.0)
 		shout_time -= delta
-		if shout_time <= 0.0 and not box.visible:
-			shout_time = randf_range(25.0, 40.0)
+		if shout_time <= 0.0:
+			shout_time = randf_range(10.0, 13.0)
+			shout.volume_db = -13.0 if box.visible else -7.0
 			_once(shout, "paket")
+		horn_time -= delta
+		if horn_time <= 0.0:
+			horn_time = randf_range(6.0, 9.0)
+			honk.volume_db = -15.0 if box.visible else -10.0
+			_once(honk, "klakson_motor" if randf() < 0.5 else "klakson_mobil")
 	shake = maxf(0.0, shake - delta * 9.0)
 	hint.visible = waiting and text_label.visible_ratio >= 1.0
 	if box.visible and speaker != "" and text_label.visible_ratio < 1.0:
