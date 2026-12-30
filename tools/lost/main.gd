@@ -84,6 +84,8 @@ var roll := 0.0          # kemiringan kamera (derajat)
 var life := 0.0
 var play_zoom := PLAY_ZOOM
 var last_side := "l"
+var going_up := false
+var walking := false
 var shake := 0.0
 var letters := 0
 var street_time := 4.0
@@ -819,10 +821,16 @@ func _walk(delta: float) -> void:
 				leo.pos += part
 		if absf(screen.x) > 0.25:
 			last_side = "r" if screen.x > 0 else "l"
-		walk_time += delta * 11.0
-		leo.pose = last_side + str(int(walk_time) % 8)
-	elif leo.pose.length() == 2:  # berhenti: hadap depan
-		leo.pose = "front"
+		if absf(screen.y) > 0.3:
+			going_up = screen.y < 0
+		elif absf(screen.x) > 0.8:
+			going_up = false
+		walk_time += delta * 9.0
+		leo.pose = ("u" if going_up else "") + last_side + str(int(walk_time) % 6)
+		walking = true
+	elif walking:  # berhenti: tetap menghadap arah terakhir
+		walking = false
+		leo.pose = ("back" if going_up else "front") + ("_l" if last_side == "l" else "")
 	if not (moving_camera and moving_camera.is_running()):
 		camera = camera.lerp(leo.pos + Vector2(0, -50), minf(1.0, delta * 4.0))
 	near = ""

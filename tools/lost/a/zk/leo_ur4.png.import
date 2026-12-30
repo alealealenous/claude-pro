@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0cxf70alp0ha"
-path="res://.godot/imported/leo_l7.png-1a65b79fa464d97dcc32e7cd1dde1cbb.ctex"
+uid="uid://b57iiihrhobja"
+path="res://.godot/imported/leo_ur4.png-ec875a4c722193319b61e174f761a627.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://a/zk/leo_l7.png"
-dest_files=["res://.godot/imported/leo_l7.png-1a65b79fa464d97dcc32e7cd1dde1cbb.ctex"]
+source_file="res://a/zk/leo_ur4.png"
+dest_files=["res://.godot/imported/leo_ur4.png-ec875a4c722193319b61e174f761a627.ctex"]
 
 [params]
 

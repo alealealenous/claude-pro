@@ -136,7 +136,7 @@ for dx, dy in ((17, -70), (83, -70)):
 latar.convert("RGB").save(OUT / "latar.png")
 
 # hero duduk
-for who, file, kind in (("leo", "duduk_leo.jpg", "black"), ("ode", "duduk_ode.webp", "alpha"),
+for who, file, kind in (("ode", "duduk_ode.webp", "alpha"),
                         ("sam", "duduk_sam.webp", "alpha"), ("thea", "duduk_thea.webp", "alpha")):
     if who == "sam":  # tahi lalat hanya di pipi kiri: hapus dari pose hadap kanan
         src = np.array(Image.open(ZK / file).convert("RGBA")).astype(int)
@@ -167,14 +167,19 @@ for who in ("ode", "sam", "thea"):
     save([stand[0], stand[2]], [f"{who}_front", f"{who}_back"], HERO)
     for side, box in (("l", (0, 395, 1536, 675)), ("r", (0, 700, 1536, 1000))):
         save(figures(sheet, box, 8), [f"{who}_{side}{i}" for i in range(8)], HERO, True)
-sheet = key(ART / "ale_set.png", "magenta")
-stand = figures(sheet, (955, 772, 1536, 1020), 3)
-save(stand[:2], ["leo_front", "leo_back"], HERO)
-walk = key(ART / "ale_walk.png", "magenta")
-steps = [figures(walk, (0, y, 1536, y + 512), 4) for y in (0, 512)]
-steps = steps[0] + steps[1]
-save(steps, [f"leo_l{i}" for i in range(8)], HERO, True)
-save([mirror(s) for s in steps], [f"leo_r{i}" for i in range(8)], HERO, True)
+# Leo gaya taktik klasik: empat arah serong (depan/belakang x kiri/kanan), jalan 6 langkah, duduk
+sheet = key(ART / "leo_fft.webp", "magenta")
+row = lambda top, bottom, n: figures(sheet, (0, top, sheet.width, bottom), n)
+stand = row(0, 262, 4)
+save(stand, ["leo_front_l", "leo_front", "leo_back_l", "leo_back"], HERO)
+down, up = row(262, 515, 6), row(515, 765, 6)  # turun menghadap kiri, naik menghadap kanan
+save(down, [f"leo_l{i}" for i in range(6)], HERO, True)
+save([mirror(s) for s in down], [f"leo_r{i}" for i in range(6)], HERO, True)
+save(up, [f"leo_ur{i}" for i in range(6)], HERO, True)
+save([mirror(s) for s in up], [f"leo_ul{i}" for i in range(6)], HERO, True)
+sit = row(765, sheet.height, 4)
+save(sit, ["leo_sit_left", "leo_sit_right", "leo_sit_back", "leo_sit_back_r"], HERO)
+save(sit[1:2], ["leo_sit_front"], HERO)
 
 # NPC lewat
 sheet = key(ZK / "npc_jalan.webp", "green")
